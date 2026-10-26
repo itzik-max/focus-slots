@@ -130,7 +130,7 @@ button{cursor:pointer}
 .toolbar .sep{flex:1 1 auto}
 .hint{font-size:12.5px;color:var(--muted)}
 .field{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
-select,input[type=text],input[type=tel],input[type=password],textarea{background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;padding:8px 10px;min-width:0}
+select,input[type=text],input[type=tel],input[type=password],input[type=date],textarea{background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;padding:8px 10px;min-width:0}
 textarea{resize:vertical;min-height:64px;width:100%}
 
 /* סיכום: טבעת תפוסה + כרטיס צבעוני לכל יועצת */
@@ -217,6 +217,11 @@ button.ptile:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,
 .cell:hover .add,.add:focus-visible{opacity:1}
 @media (hover:none){.add{opacity:.7}}
 .add:hover{border-color:var(--gold);color:var(--gold)}
+/* שעות חסומות (ישיבת צוות, חג): פסים אפורים, אי אפשר לפתוח בהן סלוט */
+.cell.blocked{background-image:repeating-linear-gradient(135deg,color-mix(in oklab,var(--muted) 16%,transparent) 0 5px,transparent 5px 11px)}
+.blk{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--muted);line-height:1.3;padding:2px 4px}
+.legend .sw.k{background:repeating-linear-gradient(135deg,color-mix(in oklab,var(--muted) 35%,transparent) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.bk-list{margin:6px 0 0;padding-inline-start:18px;font-size:13px}
 .empty-state{padding:40px 20px;text-align:center;color:var(--muted)}
 .empty-state h2{font-weight:800;color:var(--ink);margin:0 0 6px;font-size:22px}
 
@@ -418,7 +423,7 @@ store.set('fs-me', null);
 const S = {
   code: store.get('fs-code'), me: null,
   cfg: { ...DEFAULT_CFG }, ready: false,
-  slots: new Map(), loadSeq: 0,
+  slots: new Map(), blocks: [], loadSeq: 0,
   month: firstOfMonth(new Date()),
   tab: null,
   filter: { cons: new Set(), loc: '', openOnly: false },
@@ -458,6 +463,13 @@ function isPast(date, time) {
 function signedIn() { return !!S.me; }
 function isConsultant() { return S.me?.role === 'consultant'; }
 function isAdmin() { return S.me?.role === 'admin'; }
+function canBlock() { return !!S.me?.canBlock; }
+/* חסימה שחלה על השעה הזו: יום קבוע בשבוע או תאריך אחד, מ־start ועד לפני end */
+function blockAt(date, time) {
+  const wd = parseYmd(date).getDay();
+  return S.blocks.find(b => (b.date ? b.date === date : b.weekday === wd) && time >= b.start && time < b.end) || null;
+}
+function blockWhen(b) { if (!b.date) return 'כל יום ' + DAY_NAMES[b.weekday]; const d = parseYmd(b.date); return 'יום ' + DAY_NAMES[d.getDay()] + ' ' + ddmm(d); }
 function boardLink(token) { return location.origin + location.pathname + '?k=' + token; }
 function pct(b, t) { return t ? Math.round(b / t * 100) : 0; }
 function initial(name) { return esc(String(name || '').trim().charAt(0) || '?'); }
@@ -509,6 +521,7 @@ function toast(msg, actions) {
 function errMsg(e) {
   if (e && e.userMsg) return e.userMsg;
   if (e?.message === 'bad_code') return 'הקוד או הקישור לא תקינים.';
+  if (e?.message === 'not_allowed') return 'אין לך הרשאה לחסום שעות.';
   if (e?.network) return 'אין חיבור לשרת. בדקו את האינטרנט ונסו שוב.';
   return 'הפעולה לא נשמרה. נסו שוב.';
 }
@@ -543,7 +556,7 @@ function setUrlCode(code) {
   history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
 }
 function signOut() {
-  S.code = null; S.me = null; S.ready = false; S.slots = new Map(); S.filter.cons.clear();
+  S.code = null; S.me = null; S.ready = false; S.slots = new Map(); S.blocks = []; S.filter.cons.clear();
   store.set('fs-code', null); setUrlCode(null); render();
 }
 function onBadCode() { signOut(); setTimeout(() => codeDialog('הקישור הזה כבר לא פעיל. בקשו ממנהל הלוח קישור חדש.')); }
@@ -556,6 +569,7 @@ async function load() {
   S.me = res.me;
   S.cfg = { ...DEFAULT_CFG, ...(res.config || {}), consultants: res.consultants || [] };
   S.slots = new Map(res.slots.map(s => [s.id, s]));
+  S.blocks = res.blocks || [];
   S.ready = true;
   render();
 }
@@ -573,7 +587,7 @@ async function addSlots(list) {
 async function markBooked(id, fields, isEdit) {
   const res = await rpc('fs_book', { p_code: S.code, p_id: id, p_name: fields.name || '', p_phone: fields.phone || '',
     p_notes: fields.notes || '', p_location: fields.location ?? null, p_edit: !!isEdit });
-  if (!res.ok) throw { userMsg: res.reason === 'gone' ? 'הסלוט הזה הוסר בינתיים.' : 'הסלוט כבר נתפס על ידי ' + (res.by || 'מישהו אחר') + '.' };
+  if (!res.ok) throw { userMsg: res.reason === 'gone' ? 'הסלוט הזה הוסר בינתיים.' : res.reason === 'blocked' ? 'השעה הזו חסומה, אי אפשר לשריין בה.' : 'הסלוט כבר נתפס על ידי ' + (res.by || 'מישהו אחר') + '.' };
 }
 async function markOpen(id) { await rpc('fs_unbook', { p_code: S.code, p_id: id }); }
 
@@ -692,6 +706,7 @@ function renderToolbar() {
     parts.push('<span class="hint">לחיצה על סלוט פנוי מסמנת אותו כנתפס על שמך. לחיצה על סלוט שנתפס פותחת את הפרטים.</span>');
   }
   parts.push('<span class="sep"></span>');
+  if (canBlock()) parts.push('<button class="btn" data-act="blocks">חסימת שעות</button>');
   if (isAdmin()) parts.push('<button class="btn" data-act="settings">הגדרות וקישורים</button>');
   el.innerHTML = parts.join('');
 }
@@ -702,7 +717,8 @@ function renderFilters() {
   let h = '<button class="fchip" data-act="fopen" aria-pressed="' + S.filter.openOnly + '">רק פנויים</button>';
   if (S.cfg.locations.length) h += '<select id="fLoc" aria-label="סינון לפי מיקום"><option value="">כל המיקומים</option>' + S.cfg.locations.map(l => '<option' + (l === S.filter.loc ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
   if (!isConsultant()) h += S.filter.cons.size ? '<button class="fchip clear" data-act="fclear">הצגת כל היועצות ✕</button>' : '<span class="hint">לחיצה על כרטיס של יועצת מציגה רק את הסלוטים שלה</span>';
-  h += '<div class="legend"><span><i class="sw"></i>פנוי</span><span><i class="sw b"></i>נתפס (מחוק בקו, עם שם מי ששריין)</span></div>';
+  h += '<div class="legend"><span><i class="sw"></i>פנוי</span><span><i class="sw b"></i>נתפס (מחוק בקו, עם שם מי ששריין)</span>' +
+    (S.blocks.length ? '<span><i class="sw k"></i>חסום</span>' : '') + '</div>';
   el.innerHTML = h;
 }
 
@@ -753,8 +769,9 @@ function renderGrid() {
     const hl = tm.endsWith(':00') ? ' hourline' : '';
     h += '<div class="tc' + (hl ? ' hour' : '') + hl + '">' + tm + '</div>';
     for (const d of dates) {
-      const ds = ymd(d), past = isPast(ds, tm);
-      let inner = '', hasMine = false;
+      const ds = ymd(d), past = isPast(ds, tm), blk = blockAt(ds, tm);
+      // שם החסימה מופיע רק במשבצת הראשונה שלה, כדי שלא יחזור בכל חצי שעה
+      let inner = blk && times.find(x => blockAt(ds, x) === blk) === tm ? '<div class="blk">⛔ ' + esc(blk.title || 'חסום') + '</div>' : '', hasMine = false;
       for (const [id, s] of cellSlots(ds, tm)) {
         if (s.consultantId === me) hasMine = true;
         if (!passes(s)) continue;
@@ -767,8 +784,8 @@ function renderGrid() {
           esc(name) + '</span>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '<span class="sub"></span>') + (booked && s.bookedBy ? '<span class="by">' + esc(shortName(s.bookedBy)) + '</span>' : '') + '</button>' +
           (s.consultantId === me && !booked && !past ? '<button class="x" data-act="remove" data-id="' + esc(id) + '" title="הסרת הסלוט" aria-label="הסרת הסלוט">×</button>' : '') + '</div>';
       }
-      if (me && !past && !hasMine) inner += '<button class="add" data-act="add" data-date="' + ds + '" data-time="' + tm + '">+ פתיחת סלוט</button>';
-      h += '<div class="cell' + (past ? ' past' : '') + (ds === t ? ' todaycol' : '') + hl + '">' + inner + '</div>';
+      if (me && !past && !hasMine && !blk) inner += '<button class="add" data-act="add" data-date="' + ds + '" data-time="' + tm + '">+ פתיחת סלוט</button>';
+      h += '<div class="cell' + (past ? ' past' : '') + (blk ? ' blocked' : '') + (ds === t ? ' todaycol' : '') + hl + '"' + (blk ? ' title="' + esc('חסום' + (blk.title ? ': ' + blk.title : '')) + '"' : '') + '>' + inner + '</div>';
     }
   }
   el.innerHTML = h;
@@ -890,9 +907,12 @@ async function settingsDialog() {
     ? 'היי ' + p.name.split(' ')[0] + ', זה הקישור האישי שלך למערכת הסלוטים של פגישות המיקוד. דרכו פותחים ומעדכנים את הסלוטים שלך. כדאי לשמור אותו במועדפים: '
     : 'היי ' + p.name.split(' ')[0] + ', זה הקישור האישי שלך למערכת הסלוטים של פגישות המיקוד. כל סלוט שתסמנו כנתפס יירשם על שמך. כדאי לשמור אותו במועדפים: ') + boardLink(p.token);
   // שמות שנערכו בטופס נשמרים בטיוטה לפני כל פעולה
-  const readNames = fd => draft.people.forEach((p, i) => { const v = String(fd.get('pn' + i) || '').trim(); if (v) p.name = v; });
+  const readNames = fd => draft.people.forEach((p, i) => {
+    const v = String(fd.get('pn' + i) || '').trim(); if (v) p.name = v;
+    if (p.role === 'team' && p.id) p.canBlock = fd.has('cb' + i);
+  });
   const savePeople = async () => {
-    draft.people = await rpc('fs_save_people', { p_code: S.code, p_people: draft.people.map((p, i) => ({ id: p.id || '', role: p.role, name: p.name, color: p.color || 0, sort: i })) });
+    draft.people = await rpc('fs_save_people', { p_code: S.code, p_people: draft.people.map((p, i) => ({ id: p.id || '', role: p.role, name: p.name, color: p.color || 0, sort: i, canBlock: !!p.canBlock })) });
   };
   const row = (p, i) => {
     const isC = p.role === 'consultant', conf = draft.confirm;
@@ -901,6 +921,7 @@ async function settingsDialog() {
       '<input type="text" id="pn' + i + '" name="pn' + i + '" value="' + esc(p.name) + '" aria-label="שם">' +
       '<button class="btn sm" type="submit" value="copy:' + i + '">העתקת קישור</button>' +
       '<a class="btn sm" href="https://wa.me/?text=' + encodeURIComponent(waText(p)) + '" target="_blank" rel="noopener">וואטסאפ</a>' +
+      (!isC && p.id ? '<label class="field" style="flex-direction:row" title="יכול/ה לחסום שעות בלוח, למשל לישיבות צוות"><input type="checkbox" name="cb' + i + '"' + (p.canBlock ? ' checked' : '') + '> חוסם/ת שעות</label>' : '') +
       (conf === 'reset:' + i ? '<button class="btn sm danger" type="submit" value="reset:' + i + '">לאשר קישור חדש</button>' : '<button class="btn sm ghost" type="submit" value="reset:' + i + '" title="הקישור הנוכחי יפסיק לעבוד">קישור חדש</button>') +
       (conf === 'del:' + i ? '<button class="btn sm danger" type="submit" value="del:' + i + '">לאשר הסרה</button>' : '<button class="btn sm ghost" type="submit" value="del:' + i + '">הסרה</button>') + '</div>';
   };
@@ -911,7 +932,7 @@ async function settingsDialog() {
     openDlg('<h3>הגדרות וקישורים</h3>' +
       '<div class="mylink"><span class="hint">הקישור שלך כמנהל הלוח. אל תעבירו אותו הלאה.</span><button class="btn sm" type="submit" value="copyme">העתקה</button></div>' +
       group('consultant', 'יועצות עסקיות', 'כל יועצת נכנסת בקישור שלה ורואה ומעדכנת רק את הסלוטים שלה. לחיצה על העיגול מחליפה צבע.', 'שם יועצת חדשה', 'add:consultant') +
-      group('team', 'צוות מכירות ומשרד', 'רואים את כל היועצות ומסמנים סלוטים כנתפסו. השם שלהם נרשם על כל שריון.', 'שם איש צוות חדש', 'add:team') +
+      group('team', 'צוות מכירות ומשרד', 'רואים את כל היועצות ומסמנים סלוטים כנתפסו. השם שלהם נרשם על כל שריון. מי שמסומן "חוסם/ת שעות" (למשל מנהלת המשרד) יכול גם לחסום שעות בלוח.', 'שם איש צוות חדש', 'add:team') +
       '<p class="sec">מיקומים</p><p class="note">למשל: משרד, זום. כשיש מיקומים, היועצות בוחרות מיקום לכל סלוט.</p><div class="list">' + draft.locations.map((l, i) =>
         '<div class="li"><input type="text" id="ln' + i + '" name="ln' + i + '" value="' + esc(l) + '" aria-label="מיקום"><button class="btn ghost" type="submit" value="dell:' + i + '">הסרה</button></div>').join('') +
       '</div><div class="addrow"><input type="text" id="newLocName" name="newLoc" placeholder="מיקום חדש"><button class="btn" type="submit" value="addl">הוספה</button></div>' +
@@ -958,6 +979,46 @@ async function settingsDialog() {
   paint();
 }
 
+/* חסימת שעות: למנהל הלוח ולמי שמסומן "חוסם/ת שעות". יום קבוע בכל שבוע (ישיבת צוות) או תאריך אחד (חג, יום חופש) */
+async function blocksDialog() {
+  if (!canBlock()) return;
+  let list = await rpc('fs_blocks_list', { p_code: S.code }), conflicts = null;
+  const st = S.cfg.step || 30, first = toMin(S.cfg.start), last = toMin(S.cfg.end) + st;
+  const draft = { kind: String(S.cfg.days[0] ?? 0), date: todayYmd(), start: fromMin(first), end: fromMin(Math.min(first + 60, last)), title: '' };
+  const opts = (sel, from, to) => { let o = ''; for (let m = from; m <= to; m += st) { const t = fromMin(m); o += '<option' + (t === sel ? ' selected' : '') + '>' + t + '</option>'; } return o; };
+  const paint = () => {
+    const rows = list.map(b => '<div class="li"><span style="flex:1"><b>' + esc(blockWhen(b)) + '</b> <span class="num">' + b.start + '–' + b.end + '</span>' + (b.title ? ' · ' + esc(b.title) : '') +
+      (b.by ? ' <span class="cnt">(' + esc(b.by) + ')</span>' : '') + '</span><button class="btn sm ghost" type="submit" value="del:' + esc(b.id) + '">הסרה</button></div>').join('');
+    const conf = conflicts && conflicts.length ? '<div class="banner warn"><p><b>' + conflicts.length + ' פגישות כבר נקבעו בשעות האלה ונשארו בלוח.</b> צריך לתאם אותן מחדש:</p><ul class="bk-list">' +
+      conflicts.map(c => '<li>' + ddmm(parseYmd(c.date)) + ' ' + c.time + ' · ' + esc(c.consultantName) + (c.client ? ' · ' + esc(c.client) : '') + (c.bookedBy ? ' (שוריין על ידי ' + esc(c.bookedBy) + ')' : '') + '</li>').join('') + '</ul></div>' : '';
+    openDlg('<h3>חסימת שעות</h3><p class="note">בשעות חסומות אף יועצת לא יכולה לפתוח סלוט, ואי אפשר לשריין. סלוטים פנויים שכבר נפתחו בשעות האלה יוסרו.</p>' + conf +
+      '<p class="sec">חסימות פעילות</p>' + (rows ? '<div class="list">' + rows + '</div>' : '<p class="note">אין חסימות כרגע.</p>') +
+      '<p class="sec">חסימה חדשה</p>' +
+      '<div class="row2"><label for="bKind">מתי<select id="bKind" name="kind">' + S.cfg.days.map(i => '<option value="' + i + '"' + (draft.kind === String(i) ? ' selected' : '') + '>כל יום ' + DAY_NAMES[i] + '</option>').join('') +
+        '<option value="date"' + (draft.kind === 'date' ? ' selected' : '') + '>תאריך מסוים</option></select></label>' +
+        '<label for="bDate" id="bDateWrap"' + (draft.kind === 'date' ? '' : ' hidden') + '>תאריך<input type="date" id="bDate" name="date" value="' + draft.date + '" min="' + todayYmd() + '"></label></div>' +
+      '<div class="row2"><label for="bStart">משעה<select id="bStart" name="start">' + opts(draft.start, first, last - st) + '</select></label>' +
+        '<label for="bEnd">עד שעה<select id="bEnd" name="end">' + opts(draft.end, first + st, last) + '</select></label></div>' +
+      '<label for="bTitle">סיבה (תופיע בלוח)<input type="text" id="bTitle" name="title" maxlength="60" placeholder="למשל: ישיבת צוות" value="' + esc(draft.title) + '"></label>' +
+      '<div class="acts"><button class="btn primary" type="submit" value="add">הוספת חסימה</button><span class="sp"></span><button class="btn ghost" type="submit" value="cancel">סגירה</button></div>',
+      async (action, fd) => {
+        Object.assign(draft, { kind: String(fd.get('kind')), date: String(fd.get('date') || ''), start: String(fd.get('start')), end: String(fd.get('end')), title: String(fd.get('title') || '').trim() });
+        const [verb, id] = action.split(':');
+        if (verb === 'del') { list = await rpc('fs_remove_block', { p_code: S.code, p_id: id }); conflicts = null; await refresh(); paint(); toast('החסימה הוסרה'); return true; }
+        const isDate = draft.kind === 'date';
+        if (isDate && !draft.date) throw { userMsg: 'בחרו תאריך.' };
+        if (toMin(draft.end) <= toMin(draft.start)) throw { userMsg: 'שעת הסיום צריכה להיות אחרי שעת ההתחלה.' };
+        const res = await rpc('fs_add_block', { p_code: S.code, p_weekday: isDate ? null : +draft.kind, p_date: isDate ? draft.date : null, p_start: draft.start, p_end: draft.end, p_title: draft.title });
+        list = res.blocks; conflicts = res.booked; draft.title = '';
+        await refresh(); paint();
+        toast('החסימה נוספה' + (res.removed ? '. הוסרו ' + res.removed + ' סלוטים פנויים בשעות האלה' : ''));
+        return true;
+      }, false, true);
+  };
+  paint();
+}
+dlgBody.addEventListener('change', e => { if (e.target.id === 'bKind') document.getElementById('bDateWrap').hidden = e.target.value !== 'date'; });
+
 /* ---------- פעולות על הרבה סלוטים ---------- */
 async function copyPrevWeek() {
   const w = curWeek(); if (!w) return;
@@ -967,7 +1028,7 @@ async function copyPrevWeek() {
   const me = isConsultant() ? S.me.id : null;
   const todo = res.slots.filter(s => (!me || s.consultantId === me) && cons(s.consultantId))
     .map(s => ({ ...s, date: ymd(addDays(parseYmd(s.date), 7)) }))
-    .filter(s => targets.has(s.date) && !isPast(s.date, s.time) && !S.slots.has(slotId(s.date, s.time, s.consultantId)));
+    .filter(s => targets.has(s.date) && !isPast(s.date, s.time) && !blockAt(s.date, s.time) && !S.slots.has(slotId(s.date, s.time, s.consultantId)));
   if (!todo.length) return toast(res.slots.length ? 'אין סלוטים חדשים להעתיק לשבוע הזה' : 'בשבוע הקודם לא היו סלוטים');
   const n = await addSlots(todo);
   await refresh();
@@ -976,7 +1037,7 @@ async function copyPrevWeek() {
 
 async function openWholeDay(date) {
   const me = S.me.id;
-  const todo = timesList().filter(t => !isPast(date, t) && !S.slots.has(slotId(date, t, me))).map(t => ({ date, time: t, consultantId: me, location: S.newLoc }));
+  const todo = timesList().filter(t => !isPast(date, t) && !blockAt(date, t) && !S.slots.has(slotId(date, t, me))).map(t => ({ date, time: t, consultantId: me, location: S.newLoc }));
   if (!todo.length) return toast('כל השעות ביום הזה כבר פתוחות');
   const n = await addSlots(todo);
   await refresh();
@@ -1007,6 +1068,7 @@ document.getElementById('app').addEventListener('click', async e => {
     if (!signedIn()) return codeDialog();
     if (act === 'logout') return confirmDialog('לצאת מהלוח?', 'כדי לחזור תצטרכו שוב את הקישור האישי.', 'יציאה', async () => { signOut(); setTimeout(() => codeDialog()); });
     if (act === 'settings') return await settingsDialog();
+    if (act === 'blocks') return await blocksDialog();
     if (act === 'slot') {
       const s = S.slots.get(b.dataset.id); if (!s) return;
       if (s.status === 'booked' || isConsultant()) return slotDialog(b.dataset.id);

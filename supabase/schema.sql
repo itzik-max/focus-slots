@@ -4,6 +4,8 @@
 --   מנהל הלוח  (קוד המנהל ב־fs_settings): רואה הכול, מנהל אנשים, קישורים, מיקומים ושעות.
 --   צוות       (קישור אישי ב־fs_people, role = team): רואה את כל היועצות ומסמן סלוטים כנתפסו. השם שלו נרשם על כל שריון.
 --   יועצת      (קישור אישי ב־fs_people, role = consultant): רואה ומעדכנת רק את הסלוטים שלה.
+-- חסימת שעות (fs_blocks): מנהל הלוח ומי שסומן "חוסם שעות" (can_block) חוסמים שעות קבועות בשבוע או תאריך אחד.
+--   בשעה חסומה אי אפשר לפתוח סלוט ואי אפשר לשריין.
 -- הרצה: Supabase → SQL Editor → להדביק את כל הקובץ → Run. אפשר להריץ שוב בלי נזק.
 
 create table if not exists public.fs_settings (
@@ -45,17 +47,34 @@ create table if not exists public.fs_slots (
 create index if not exists fs_slots_date_idx on public.fs_slots (date);
 create index if not exists fs_slots_consultant_idx on public.fs_slots (consultant_id, date);
 
+alter table public.fs_people add column if not exists can_block boolean not null default false;
+
+-- חסימה היא או יום קבוע בשבוע (weekday, 0 = ראשון) או תאריך אחד (date). השעות: מ־start_time ועד לפני end_time
+create table if not exists public.fs_blocks (
+  id text primary key default encode(extensions.gen_random_bytes(6), 'hex'),
+  weekday int check (weekday between 0 and 6),
+  date date,
+  start_time text not null check (start_time ~ '^\d{2}:\d{2}$'),
+  end_time text not null check (end_time ~ '^\d{2}:\d{2}$'),
+  title text not null default '',
+  created_by text,
+  created_at timestamptz not null default now(),
+  check (end_time > start_time),
+  check ((weekday is null) <> (date is null))
+);
+
 alter table public.fs_settings enable row level security;
 alter table public.fs_people enable row level security;
 alter table public.fs_slots enable row level security;
-revoke all on public.fs_settings, public.fs_people, public.fs_slots from anon, authenticated;
+alter table public.fs_blocks enable row level security;
+revoke all on public.fs_settings, public.fs_people, public.fs_slots, public.fs_blocks from anon, authenticated;
 
 -- ---------- מי נכנס ----------
 create or replace function public.fs_who(p_code text) returns json
 language sql stable security definer set search_path = public as $$
   select coalesce(
-    (select json_build_object('role', 'admin', 'id', 'admin', 'name', admin_name) from fs_settings where id = 1 and p_code = admin_code),
-    (select json_build_object('role', role, 'id', id, 'name', name) from fs_people where active and token = p_code))
+    (select json_build_object('role', 'admin', 'id', 'admin', 'name', admin_name, 'canBlock', true) from fs_settings where id = 1 and p_code = admin_code),
+    (select json_build_object('role', role, 'id', id, 'name', name, 'canBlock', can_block) from fs_people where active and token = p_code))
 $$;
 
 create or replace function public.fs_require(p_code text, p_admin boolean default false) returns json
@@ -72,6 +91,13 @@ end $$;
 -- מזהה היועצת כשהנכנס הוא יועצת, אחרת null (רואה הכול)
 create or replace function public.fs_mine(v json) returns text
 language sql immutable as $$ select case when v->>'role' = 'consultant' then v->>'id' end $$;
+
+-- האם השעה הזו בתאריך הזה חסומה
+create or replace function public.fs_blocked(p_date date, p_time text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from fs_blocks b
+    where (b.date = p_date or b.weekday = extract(dow from p_date)::int) and p_time >= b.start_time and p_time < b.end_time)
+$$;
 
 create or replace function public.fs_login(p_code text) returns json
 language plpgsql security definer set search_path = public as $$
@@ -98,7 +124,11 @@ begin
         'status', status,
         'client', json_build_object('name', client_name, 'phone', client_phone, 'notes', client_notes),
         'bookedBy', booked_by, 'bookedById', booked_by_id, 'bookedAt', booked_at))
-      from fs_slots where date between p_from and p_to and (mine is null or consultant_id = mine)), '[]'::json));
+      from fs_slots where date between p_from and p_to and (mine is null or consultant_id = mine)), '[]'::json),
+    'blocks', coalesce((
+      select json_agg(json_build_object('id', id, 'weekday', weekday, 'date', to_char(date, 'YYYY-MM-DD'),
+                                        'start', start_time, 'end', end_time, 'title', title) order by start_time)
+      from fs_blocks where date is null or date between p_from and p_to), '[]'::json));
 end $$;
 
 -- ---------- כתיבה ----------
@@ -113,7 +143,7 @@ begin
          (s->>'date')::date, s->>'time', p.id, p.name, left(coalesce(s->>'location', ''), 80), me->>'name'
   from jsonb_array_elements(p_slots) s
   join fs_people p on p.id = s->>'consultantId' and p.role = 'consultant' and p.active
-  where mine is null or p.id = mine
+  where (mine is null or p.id = mine) and not fs_blocked((s->>'date')::date, s->>'time')
   on conflict (id) do nothing;
   get diagnostics n = row_count;
   return n;
@@ -132,7 +162,7 @@ end $$;
 create or replace function public.fs_book(p_code text, p_id text, p_name text, p_phone text,
                                           p_notes text, p_location text, p_edit boolean) returns json
 language plpgsql security definer set search_path = public as $$
-declare me json := fs_require(p_code); mine text := fs_mine(me); v_by text;
+declare me json := fs_require(p_code); mine text := fs_mine(me); v_by text; v_status text; v_blocked boolean;
 begin
   update fs_slots set
     status = 'booked',
@@ -144,10 +174,13 @@ begin
     booked_by_id = case when status = 'booked' then booked_by_id else me->>'id' end,
     booked_at = case when status = 'booked' then booked_at else now() end,
     updated_at = now()
-  where id = p_id and (status = 'open' or p_edit) and (mine is null or consultant_id = mine);
+  where id = p_id and (status = 'open' or p_edit) and (mine is null or consultant_id = mine)
+    and (status = 'booked' or not fs_blocked(date, time));
   if found then return json_build_object('ok', true); end if;
-  select booked_by into v_by from fs_slots where id = p_id and (mine is null or consultant_id = mine);
+  select booked_by, status, fs_blocked(date, time) into v_by, v_status, v_blocked
+  from fs_slots where id = p_id and (mine is null or consultant_id = mine);
   if not found then return json_build_object('ok', false, 'reason', 'gone'); end if;
+  if v_status = 'open' and v_blocked then return json_build_object('ok', false, 'reason', 'blocked'); end if;
   return json_build_object('ok', false, 'reason', 'taken', 'by', v_by);
 end $$;
 
@@ -173,7 +206,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform fs_require(p_code, true);
   return coalesce((
-    select json_agg(json_build_object('id', id, 'role', role, 'name', name, 'color', color, 'sort', sort, 'token', token)
+    select json_agg(json_build_object('id', id, 'role', role, 'name', name, 'color', color, 'sort', sort, 'token', token, 'canBlock', can_block)
                     order by role, sort, created_at)
     from fs_people where active), '[]'::json);
 end $$;
@@ -186,12 +219,13 @@ begin
   update fs_people set active = false
   where active and id not in (select x->>'id' from jsonb_array_elements(p_people) x where coalesce(x->>'id', '') <> '');
   update fs_people p set name = left(trim(x->>'name'), 60), color = coalesce((x->>'color')::int, p.color),
-    sort = coalesce((x->>'sort')::int, p.sort)
+    sort = coalesce((x->>'sort')::int, p.sort),
+    can_block = p.role = 'team' and coalesce((x->>'canBlock')::boolean, p.can_block)
   from jsonb_array_elements(p_people) x
   where p.id = x->>'id' and p.active and trim(coalesce(x->>'name', '')) <> '';
-  insert into fs_people (id, role, name, color, sort)
+  insert into fs_people (id, role, name, color, sort, can_block)
   select left(x->>'role', 1) || encode(extensions.gen_random_bytes(4), 'hex'), x->>'role', left(trim(x->>'name'), 60),
-         coalesce((x->>'color')::int, 0), coalesce((x->>'sort')::int, 0)
+         coalesce((x->>'color')::int, 0), coalesce((x->>'sort')::int, 0), x->>'role' = 'team' and coalesce((x->>'canBlock')::boolean, false)
   from jsonb_array_elements(p_people) x
   where coalesce(x->>'id', '') = '' and x->>'role' in ('consultant', 'team') and trim(coalesce(x->>'name', '')) <> '';
   return fs_people_admin(p_code);
@@ -206,13 +240,63 @@ begin
   return fs_people_admin(p_code);
 end $$;
 
+-- ---------- חסימת שעות (מנהל הלוח ומי שמסומן "חוסם שעות") ----------
+create or replace function public.fs_require_block(p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+declare me json := fs_require(p_code);
+begin
+  if not coalesce((me->>'canBlock')::boolean, false) then raise exception 'not_allowed' using errcode = '42501'; end if;
+  return me;
+end $$;
+
+-- החסימות שעוד רלוונטיות: כל הקבועות, ותאריכים מהיום והלאה
+create or replace function public.fs_blocks_list(p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform fs_require_block(p_code);
+  return coalesce((
+    select json_agg(json_build_object('id', id, 'weekday', weekday, 'date', to_char(date, 'YYYY-MM-DD'),
+                                      'start', start_time, 'end', end_time, 'title', title, 'by', created_by)
+                    order by date nulls first, weekday, start_time)
+    from fs_blocks where date is null or date >= (now() at time zone 'Asia/Jerusalem')::date), '[]'::json);
+end $$;
+
+-- חסימה חדשה. סלוטים פנויים מהיום והלאה בשעות החסומות נמחקים. פגישות שכבר נקבעו נשארות, ומוחזרות כדי לטפל בהן
+create or replace function public.fs_add_block(p_code text, p_weekday int, p_date date, p_start text, p_end text, p_title text) returns json
+language plpgsql security definer set search_path = public as $$
+declare me json := fs_require_block(p_code); b fs_blocks; today date := (now() at time zone 'Asia/Jerusalem')::date; n int;
+begin
+  insert into fs_blocks (weekday, date, start_time, end_time, title, created_by)
+  values (case when p_date is null then p_weekday end, p_date, p_start, p_end, left(trim(coalesce(p_title, '')), 60), me->>'name')
+  returning * into b;
+  delete from fs_slots s where s.status = 'open' and s.date >= today
+    and (s.date = b.date or extract(dow from s.date)::int = b.weekday) and s.time >= b.start_time and s.time < b.end_time;
+  get diagnostics n = row_count;
+  return json_build_object('blocks', fs_blocks_list(p_code), 'removed', n, 'booked', coalesce((
+    select json_agg(json_build_object('date', to_char(s.date, 'YYYY-MM-DD'), 'time', s.time, 'consultantName', s.consultant_name,
+                                      'client', s.client_name, 'bookedBy', s.booked_by) order by s.date, s.time)
+    from fs_slots s where s.status = 'booked' and s.date >= today
+      and (s.date = b.date or extract(dow from s.date)::int = b.weekday) and s.time >= b.start_time and s.time < b.end_time), '[]'::json));
+end $$;
+
+create or replace function public.fs_remove_block(p_code text, p_id text) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform fs_require_block(p_code);
+  delete from fs_blocks where id = p_id;
+  return fs_blocks_list(p_code);
+end $$;
+
 -- ---------- הרשאות: רק פונקציות ה־API פתוחות לדפדפן ----------
-revoke execute on function public.fs_who(text), public.fs_require(text, boolean), public.fs_mine(json) from public, anon, authenticated;
+revoke execute on function public.fs_who(text), public.fs_require(text, boolean), public.fs_mine(json),
+  public.fs_blocked(date, text), public.fs_require_block(text) from public, anon, authenticated;
 revoke execute on function public.fs_login(text), public.fs_load(text, date, date), public.fs_add_slots(text, jsonb),
   public.fs_remove_slots(text, text[]), public.fs_book(text, text, text, text, text, text, boolean),
   public.fs_unbook(text, text), public.fs_save_config(text, jsonb), public.fs_people_admin(text),
-  public.fs_save_people(text, jsonb), public.fs_reset_token(text, text) from public;
+  public.fs_save_people(text, jsonb), public.fs_reset_token(text, text),
+  public.fs_blocks_list(text), public.fs_add_block(text, int, date, text, text, text), public.fs_remove_block(text, text) from public;
 grant execute on function public.fs_login(text), public.fs_load(text, date, date), public.fs_add_slots(text, jsonb),
   public.fs_remove_slots(text, text[]), public.fs_book(text, text, text, text, text, text, boolean),
   public.fs_unbook(text, text), public.fs_save_config(text, jsonb), public.fs_people_admin(text),
-  public.fs_save_people(text, jsonb), public.fs_reset_token(text, text) to anon, authenticated;
+  public.fs_save_people(text, jsonb), public.fs_reset_token(text, text),
+  public.fs_blocks_list(text), public.fs_add_block(text, int, date, text, text, text), public.fs_remove_block(text, text) to anon, authenticated;
