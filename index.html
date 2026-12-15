@@ -495,11 +495,35 @@ function defaultTab() {
   return i >= 0 ? i : 0;
 }
 function inMonth(s) { const d = parseYmd(s.date); return d.getMonth() === S.month.getMonth() && S.cfg.days.includes(d.getDay()); }
-/* נפתחו = כל הסלוטים. פנויים קדימה = פנויים שעוד לא עבר זמנם. לא נוצלו = פנויים שזמנם עבר */
+/* פגישת מיקוד נמשכת שעתיים, ולכן רצף של 4 חצאי שעה צמודים אצל אותה יועצת באותו יום הוא סלוט אחד (איציק, 15.12.2026).
+   רצף קצר משעתיים הוא סלוט אחד, ורצף ארוך נספר לפי כמה שעתיים מלאות יש בו (8 חצאי שעה = 2) */
+const MEETING_MIN = 120;
+function runs(list) {
+  const step = S.cfg.step || 30, days = new Map(), out = [];
+  for (const s of list) { const k = s.consultantId + '|' + s.date; if (!days.has(k)) days.set(k, []); days.get(k).push(s); }
+  for (const day of days.values()) {
+    day.sort((a, b) => toMin(a.time) - toMin(b.time));
+    day.forEach((s, i) => { if (i && toMin(s.time) - toMin(day[i - 1].time) <= step) out[out.length - 1].push(s); else out.push([s]); });
+  }
+  return out;
+}
+function unitsOf(n) { return n ? Math.max(1, Math.floor(n * (S.cfg.step || 30) / MEETING_MIN)) : 0; }
+/* הפגישות שנקבעו. שעות שסומנו בתוך שעתיים מתחילת פגישה באותו רצף שייכות לאותה פגישה */
+function meetings(list) {
+  return runs(list).flatMap(r => {
+    let end = -1;
+    return r.filter(s => { if (s.status !== 'booked' || toMin(s.time) < end) return false; end = toMin(s.time) + MEETING_MIN; return true; });
+  });
+}
+/* נפתחו = כל הסלוטים, לפי רצפים. פנויים קדימה = פנויים שעוד לא עבר זמנם. לא נוצלו = פנויים שזמנם עבר */
 function count(list) {
-  let b = 0, fut = 0, gone = 0;
-  for (const s of list) { if (s.status === 'booked') b++; else if (isPast(s.date, s.time)) gone++; else fut++; }
-  return { t: list.length, b, o: fut + gone, fut, gone, p: pct(b, list.length) };
+  let t = 0, b = 0, fut = 0;
+  for (const r of runs(list)) {
+    const rb = meetings(r).length, rt = Math.max(rb, unitsOf(r.length));
+    t += rt; b += rb;
+    fut += Math.min(rt - rb, unitsOf(r.filter(s => s.status !== 'booked' && !isPast(s.date, s.time)).length));
+  }
+  return { t, b, o: t - b, fut, gone: t - b - fut, p: pct(b, t) };
 }
 function perConsultant(list) {
   const groups = new Map(S.cfg.consultants.map(c => [c.id, []]));
@@ -810,7 +834,7 @@ function renderDashboard(weeks) {
       (solo ? '' : '<td class="mixcell">' + mixBar(list) + '</td>') + nums(count(list)) + '</tr>'; }).join('');
 
   const bk = new Map();
-  for (const s of all) if (s.status === 'booked') { const k = s.bookedBy || 'לא ידוע'; bk.set(k, (bk.get(k) || 0) + 1); }
+  for (const s of meetings(all)) { const k = s.bookedBy || 'לא ידוע'; bk.set(k, (bk.get(k) || 0) + 1); }
   const bmax = Math.max(1, ...bk.values());
   const brow = [...bk].sort((a, b) => b[1] - a[1]).map(([n, v]) => '<tr><td><span class="pname">' + av(n, 'gold') + esc(n) + '</span></td><td class="n">' + v + '</td><td class="n pct">' + pct(v, c.b) + '%</td><td class="barcell"><span class="gbar"><i style="width:' + (v / bmax * 100) + '%"></i></span></td></tr>').join('');
 
@@ -1011,7 +1035,7 @@ async function blocksDialog() {
         const res = await rpc('fs_add_block', { p_code: S.code, p_weekday: isDate ? null : +draft.kind, p_date: isDate ? draft.date : null, p_start: draft.start, p_end: draft.end, p_title: draft.title });
         list = res.blocks; conflicts = res.booked; draft.title = '';
         await refresh(); paint();
-        toast('החסימה נוספה' + (res.removed ? '. הוסרו ' + res.removed + ' סלוטים פנויים בשעות האלה' : ''));
+        toast('החסימה נוספה' + (res.removed ? '. הסלוטים הפנויים בשעות האלה הוסרו' : ''));
         return true;
       }, false, true);
   };
@@ -1030,28 +1054,28 @@ async function copyPrevWeek() {
     .map(s => ({ ...s, date: ymd(addDays(parseYmd(s.date), 7)) }))
     .filter(s => targets.has(s.date) && !isPast(s.date, s.time) && !blockAt(s.date, s.time) && !S.slots.has(slotId(s.date, s.time, s.consultantId)));
   if (!todo.length) return toast(res.slots.length ? 'אין סלוטים חדשים להעתיק לשבוע הזה' : 'בשבוע הקודם לא היו סלוטים');
-  const n = await addSlots(todo);
+  await addSlots(todo);
   await refresh();
-  toast('נוספו ' + n + ' סלוטים פנויים');
+  toast('הסלוטים מהשבוע הקודם הועתקו');
 }
 
 async function openWholeDay(date) {
   const me = S.me.id;
   const todo = timesList().filter(t => !isPast(date, t) && !blockAt(date, t) && !S.slots.has(slotId(date, t, me))).map(t => ({ date, time: t, consultantId: me, location: S.newLoc }));
   if (!todo.length) return toast('כל השעות ביום הזה כבר פתוחות');
-  const n = await addSlots(todo);
+  await addSlots(todo);
   await refresh();
-  toast('נפתחו ' + n + ' סלוטים');
+  toast('כל שעות היום נפתחו');
 }
 
 function clearMyWeek() {
   const me = S.me.id, w = curWeek(), set = new Set(w.dates.map(ymd));
   const ids = [...S.slots].filter(([, s]) => set.has(s.date) && s.consultantId === me && s.status !== 'booked' && !isPast(s.date, s.time)).map(([id]) => id);
   if (!ids.length) return toast('אין לך סלוטים פנויים להסרה בשבוע הזה');
-  confirmDialog('להסיר ' + ids.length + ' סלוטים?', 'יוסרו רק הסלוטים הפנויים שלך מהשבוע הזה. סלוטים שנתפסו יישארו.', 'הסרה', async () => {
-    const n = await rpc('fs_remove_slots', { p_code: S.code, p_ids: ids });
+  confirmDialog('להסיר את הסלוטים הפנויים?', 'יוסרו רק הסלוטים הפנויים שלך מהשבוע הזה. סלוטים שנתפסו יישארו.', 'הסרה', async () => {
+    await rpc('fs_remove_slots', { p_code: S.code, p_ids: ids });
     await refresh();
-    toast('הוסרו ' + n + ' סלוטים');
+    toast('הסלוטים הפנויים הוסרו');
   });
 }
 
