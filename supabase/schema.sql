@@ -99,6 +99,15 @@ language sql stable security definer set search_path = public as $$
     where (b.date = p_date or b.weekday = extract(dow from p_date)::int) and p_time >= b.start_time and p_time < b.end_time)
 $$;
 
+-- פגישת מיקוד נמשכת שעתיים: מחזיר את שעת הפגישה של אותה יועצת שמתחילה פחות משעתיים לפני או אחרי השעה הזו, או null
+create or replace function public.fs_overlap(p_id text) returns text
+language sql stable security definer set search_path = public as $$
+  select min(b.time) from fs_slots s join fs_slots b
+    on b.consultant_id = s.consultant_id and b.date = s.date and b.id <> s.id and b.status = 'booked'
+   and abs(extract(epoch from (b.time::time - s.time::time))) < 7200
+  where s.id = p_id
+$$;
+
 create or replace function public.fs_login(p_code text) returns json
 language plpgsql security definer set search_path = public as $$
 begin
@@ -162,8 +171,11 @@ end $$;
 create or replace function public.fs_book(p_code text, p_id text, p_name text, p_phone text,
                                           p_notes text, p_location text, p_edit boolean) returns json
 language plpgsql security definer set search_path = public as $$
-declare me json := fs_require(p_code); mine text := fs_mine(me); v_by text; v_status text; v_blocked boolean;
+declare me json := fs_require(p_code); mine text := fs_mine(me); v_by text; v_status text; v_blocked boolean; v_at text;
 begin
+  -- שני שריונים חופפים בו־זמנית אצל אותה יועצת: השני מחכה לראשון
+  perform pg_advisory_xact_lock(hashtext('fs_book:' || consultant_id || date::text)) from fs_slots where id = p_id;
+  v_at := fs_overlap(p_id);
   update fs_slots set
     status = 'booked',
     client_name = left(coalesce(p_name, ''), 120),
@@ -175,12 +187,13 @@ begin
     booked_at = case when status = 'booked' then booked_at else now() end,
     updated_at = now()
   where id = p_id and (status = 'open' or p_edit) and (mine is null or consultant_id = mine)
-    and (status = 'booked' or not fs_blocked(date, time));
+    and (status = 'booked' or (v_at is null and not fs_blocked(date, time)));
   if found then return json_build_object('ok', true); end if;
   select booked_by, status, fs_blocked(date, time) into v_by, v_status, v_blocked
   from fs_slots where id = p_id and (mine is null or consultant_id = mine);
   if not found then return json_build_object('ok', false, 'reason', 'gone'); end if;
   if v_status = 'open' and v_blocked then return json_build_object('ok', false, 'reason', 'blocked'); end if;
+  if v_status = 'open' and v_at is not null then return json_build_object('ok', false, 'reason', 'overlap', 'at', v_at); end if;
   return json_build_object('ok', false, 'reason', 'taken', 'by', v_by);
 end $$;
 
@@ -289,7 +302,7 @@ end $$;
 
 -- ---------- הרשאות: רק פונקציות ה־API פתוחות לדפדפן ----------
 revoke execute on function public.fs_who(text), public.fs_require(text, boolean), public.fs_mine(json),
-  public.fs_blocked(date, text), public.fs_require_block(text) from public, anon, authenticated;
+  public.fs_blocked(date, text), public.fs_overlap(text), public.fs_require_block(text) from public, anon, authenticated;
 revoke execute on function public.fs_login(text), public.fs_load(text, date, date), public.fs_add_slots(text, jsonb),
   public.fs_remove_slots(text, text[]), public.fs_book(text, text, text, text, text, text, boolean),
   public.fs_unbook(text, text), public.fs_save_config(text, jsonb), public.fs_people_admin(text),

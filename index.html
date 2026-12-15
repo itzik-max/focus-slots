@@ -290,6 +290,13 @@ dialog[open]{animation:pop .22s cubic-bezier(.2,.8,.3,1.15)}
 .chip .by{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;font-weight:800;line-height:1.5;background:var(--cc);color:#fff;border-radius:999px;padding:0 7px}
 .legend .sw.b{background:color-mix(in oklab,var(--muted) 14%,var(--surface));box-shadow:inset 0 0 0 1.5px var(--muted);background-image:linear-gradient(transparent calc(50% - 1px),var(--muted) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))}
 
+/* סלוט מבוטל: אין שעתיים פנויות בגלל פגישה צמודה של אותה יועצת */
+.chip.void{background:var(--sunk);background-image:none;color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--danger);opacity:.75}
+.chip.void .nm{text-decoration:line-through;color:var(--muted)}
+.chip.void .ck{border-color:var(--line-strong)}
+.chip .vd{flex:none;font-size:10.5px;font-weight:800;line-height:1.5;background:var(--danger);color:#fff;border-radius:999px;padding:0 7px}
+.legend .sw.v{background:var(--sunk);box-shadow:inset 0 0 0 1.5px var(--danger)}
+
 /* טבעת לרוחב: ליועצת בתצוגה האישית ובדשבורד */
 .stats dd.m{color:var(--night-muted)}
 .ringcard.row{flex-wrap:wrap;gap:16px 30px}
@@ -515,13 +522,21 @@ function meetings(list) {
     return r.filter(s => { if (s.status !== 'booked' || toMin(s.time) < end) return false; end = toMin(s.time) + MEETING_MIN; return true; });
   });
 }
-/* נפתחו = כל הסלוטים, לפי רצפים. פנויים קדימה = פנויים שעוד לא עבר זמנם. לא נוצלו = פנויים שזמנם עבר */
+/* סלוט פנוי שמתבטל בגלל פגישה של אותה יועצת: הוא מתחיל פחות משעתיים לפניה, או בזמן שהיא מתקיימת (איציק, 15.12.2026).
+   מחזיר את הפגישה שמבטלת אותו, או null. אם הפגישה משתחררת, הסלוט חוזר להיות פנוי */
+function voidBy(s, list) {
+  if (s.status === 'booked') return null;
+  for (const x of list || S.slots.values()) if (x.status === 'booked' && x.consultantId === s.consultantId && x.date === s.date && Math.abs(toMin(x.time) - toMin(s.time)) < MEETING_MIN) return x;
+  return null;
+}
+/* נפתחו = פגישות שנקבעו + סלוטים שאפשר לקבוע בהם, לפי רצפים ובלי המבוטלים. פנויים קדימה = פנויים שעוד לא עבר זמנם. לא נוצלו = פנויים שזמנם עבר */
 function count(list) {
-  let t = 0, b = 0, fut = 0;
-  for (const r of runs(list)) {
-    const rb = meetings(r).length, rt = Math.max(rb, unitsOf(r.length));
-    t += rt; b += rb;
-    fut += Math.min(rt - rb, unitsOf(r.filter(s => s.status !== 'booked' && !isPast(s.date, s.time)).length));
+  const b = meetings(list).length, booked = list.filter(s => s.status === 'booked');
+  let t = b, fut = 0;
+  for (const r of runs(list.filter(s => s.status !== 'booked' && !voidBy(s, booked)))) {
+    const u = unitsOf(r.length);
+    t += u;
+    fut += Math.min(u, unitsOf(r.filter(s => !isPast(s.date, s.time)).length));
   }
   return { t, b, o: t - b, fut, gone: t - b - fut, p: pct(b, t) };
 }
@@ -611,8 +626,9 @@ async function addSlots(list) {
 async function markBooked(id, fields, isEdit) {
   const res = await rpc('fs_book', { p_code: S.code, p_id: id, p_name: fields.name || '', p_phone: fields.phone || '',
     p_notes: fields.notes || '', p_location: fields.location ?? null, p_edit: !!isEdit });
-  if (!res.ok) throw { userMsg: res.reason === 'gone' ? 'הסלוט הזה הוסר בינתיים.' : res.reason === 'blocked' ? 'השעה הזו חסומה, אי אפשר לשריין בה.' : 'הסלוט כבר נתפס על ידי ' + (res.by || 'מישהו אחר') + '.' };
+  if (!res.ok) throw { userMsg: res.reason === 'gone' ? 'הסלוט הזה הוסר בינתיים.' : res.reason === 'blocked' ? 'השעה הזו חסומה, אי אפשר לשריין בה.' : res.reason === 'overlap' ? voidMsg(res.at) : 'הסלוט כבר נתפס על ידי ' + (res.by || 'מישהו אחר') + '.' };
 }
+function voidMsg(at) { return 'הסלוט מבוטל: יש פגישה ב־' + at + ', ופגישת מיקוד נמשכת שעתיים.'; }
 async function markOpen(id) { await rpc('fs_unbook', { p_code: S.code, p_id: id }); }
 
 async function quickBook(id) {
@@ -741,7 +757,7 @@ function renderFilters() {
   let h = '<button class="fchip" data-act="fopen" aria-pressed="' + S.filter.openOnly + '">רק פנויים</button>';
   if (S.cfg.locations.length) h += '<select id="fLoc" aria-label="סינון לפי מיקום"><option value="">כל המיקומים</option>' + S.cfg.locations.map(l => '<option' + (l === S.filter.loc ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
   if (!isConsultant()) h += S.filter.cons.size ? '<button class="fchip clear" data-act="fclear">הצגת כל היועצות ✕</button>' : '<span class="hint">לחיצה על כרטיס של יועצת מציגה רק את הסלוטים שלה</span>';
-  h += '<div class="legend"><span><i class="sw"></i>פנוי</span><span><i class="sw b"></i>נתפס (מחוק בקו, עם שם מי ששריין)</span>' +
+  h += '<div class="legend"><span><i class="sw"></i>פנוי</span><span><i class="sw b"></i>נתפס (מחוק בקו, עם שם מי ששריין)</span><span><i class="sw v"></i>מבוטל</span>' +
     (S.blocks.length ? '<span><i class="sw k"></i>חסום</span>' : '') + '</div>';
   el.innerHTML = h;
 }
@@ -766,7 +782,7 @@ function cellSlots(date, time) {
 }
 function passes(s) {
   if (S.filter.cons.size && !S.filter.cons.has(s.consultantId)) return false;
-  if (S.filter.openOnly && s.status === 'booked') return false;
+  if (S.filter.openOnly && (s.status === 'booked' || voidBy(s))) return false;
   if (S.filter.loc && s.location !== S.filter.loc) return false;
   return true;
 }
@@ -799,13 +815,13 @@ function renderGrid() {
       for (const [id, s] of cellSlots(ds, tm)) {
         if (s.consultantId === me) hasMine = true;
         if (!passes(s)) continue;
-        const booked = s.status === 'booked';
+        const booked = s.status === 'booked', vb = voidBy(s);
         const name = consName(s.consultantId, s.consultantName);
-        const sub = booked ? (s.client?.name || '') : (s.location || '');
-        const label = name + ' · ' + tm + ' · ' + (booked ? 'נתפס' + (s.bookedBy ? ' על ידי ' + s.bookedBy : '') + (sub ? ' · לקוח: ' + sub : '') : me ? 'פנוי' : 'פנוי, לחצו לסימון כנתפס');
-        inner += '<div class="cw"><button class="chip' + (booked ? ' booked' : '') + (past && !booked ? ' dim' : '') + (S.busy.has(id) ? ' busy' : '') +
+        const sub = booked ? (s.client?.name || '') : vb ? '' : (s.location || '');
+        const label = name + ' · ' + tm + ' · ' + (booked ? 'נתפס' + (s.bookedBy ? ' על ידי ' + s.bookedBy : '') + (sub ? ' · לקוח: ' + sub : '') : vb ? 'מבוטל, יש פגישה ב־' + vb.time : me ? 'פנוי' : 'פנוי, לחצו לסימון כנתפס');
+        inner += '<div class="cw"><button class="chip' + (booked ? ' booked' : '') + (vb ? ' void' : '') + (past && !booked ? ' dim' : '') + (S.busy.has(id) ? ' busy' : '') +
           '" data-act="slot" data-id="' + esc(id) + '" style="--cc:' + consColor(s.consultantId) + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"><span class="ck">' + (booked ? '✓' : '') + '</span><span class="nm">' +
-          esc(name) + '</span>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '<span class="sub"></span>') + (booked && s.bookedBy ? '<span class="by">' + esc(shortName(s.bookedBy)) + '</span>' : '') + '</button>' +
+          esc(name) + '</span>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '<span class="sub"></span>') + (booked && s.bookedBy ? '<span class="by">' + esc(shortName(s.bookedBy)) + '</span>' : vb ? '<span class="vd">מבוטל</span>' : '') + '</button>' +
           (s.consultantId === me && !booked && !past ? '<button class="x" data-act="remove" data-id="' + esc(id) + '" title="הסרת הסלוט" aria-label="הסרת הסלוט">×</button>' : '') + '</div>';
       }
       if (me && !past && !hasMine && !blk) inner += '<button class="add" data-act="add" data-date="' + ds + '" data-time="' + tm + '">+ פתיחת סלוט</button>';
@@ -1095,6 +1111,7 @@ document.getElementById('app').addEventListener('click', async e => {
     if (act === 'blocks') return await blocksDialog();
     if (act === 'slot') {
       const s = S.slots.get(b.dataset.id); if (!s) return;
+      const vb = voidBy(s); if (vb) return toast(voidMsg(vb.time));
       if (s.status === 'booked' || isConsultant()) return slotDialog(b.dataset.id);
       return await quickBook(b.dataset.id);
     }
