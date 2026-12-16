@@ -63,7 +63,7 @@ create table if not exists public.fs_blocks (
   check ((weekday is null) <> (date is null))
 );
 
--- סנכרון יומן גוגל (16.12.2026): פנוי/עסוק בלבד. cal_sync = הסנכרון פעיל אצל היועצת הזו.
+-- סנכרון יומן גוגל (16.12.2026): fs_busy מחזיק רק את הזמנים של אימון/ייעוץ עסקי ופגישת מיקוד. cal_sync = הסנכרון פעיל אצל היועצת הזו.
 -- מנוע הסנכרון (בקשה ועיבוד) נמצא במיגרציה של הדשבורד הניהולי
 alter table public.fs_people add column if not exists calendar_id text;
 alter table public.fs_people add column if not exists cal_sync boolean not null default false;
