@@ -63,6 +63,19 @@ create table if not exists public.fs_blocks (
   check ((weekday is null) <> (date is null))
 );
 
+-- סנכרון יומן גוגל (16.12.2026): פנוי/עסוק בלבד. cal_sync = הסנכרון פעיל אצל היועצת הזו.
+-- מנוע הסנכרון (בקשה ועיבוד) נמצא במיגרציה של הדשבורד הניהולי
+alter table public.fs_people add column if not exists calendar_id text;
+alter table public.fs_people add column if not exists cal_sync boolean not null default false;
+create table if not exists public.fs_busy (
+  consultant_id text not null,
+  start_at timestamptz not null,
+  end_at timestamptz not null,
+  primary key (consultant_id, start_at, end_at)
+);
+alter table public.fs_busy enable row level security;
+revoke all on public.fs_busy from anon, authenticated;
+
 alter table public.fs_settings enable row level security;
 alter table public.fs_people enable row level security;
 alter table public.fs_slots enable row level security;
@@ -108,6 +121,15 @@ language sql stable security definer set search_path = public as $$
   where s.id = p_id
 $$;
 
+-- האם היועצת תפוסה ביומן שלה בשעתיים שמתחילות בשעה הזו
+create or replace function public.fs_cal_busy(p_consultant text, p_date date, p_time text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from fs_people p join fs_busy b on b.consultant_id = p.id
+    where p.id = p_consultant and p.cal_sync
+      and b.start_at < ((p_date + p_time::time) at time zone 'Asia/Jerusalem') + interval '2 hours'
+      and b.end_at > ((p_date + p_time::time) at time zone 'Asia/Jerusalem'))
+$$;
+
 create or replace function public.fs_login(p_code text) returns json
 language plpgsql security definer set search_path = public as $$
 begin
@@ -130,7 +152,7 @@ begin
       select json_agg(json_build_object(
         'id', id, 'date', to_char(date, 'YYYY-MM-DD'), 'time', time,
         'consultantId', consultant_id, 'consultantName', consultant_name, 'location', location,
-        'status', status,
+        'status', status, 'calBusy', status = 'open' and fs_cal_busy(consultant_id, date, time),
         'client', json_build_object('name', client_name, 'phone', client_phone, 'notes', client_notes),
         'bookedBy', booked_by, 'bookedById', booked_by_id, 'bookedAt', booked_at))
       from fs_slots where date between p_from and p_to and (mine is null or consultant_id = mine)), '[]'::json),
@@ -187,13 +209,14 @@ begin
     booked_at = case when status = 'booked' then booked_at else now() end,
     updated_at = now()
   where id = p_id and (status = 'open' or p_edit) and (mine is null or consultant_id = mine)
-    and (status = 'booked' or (v_at is null and not fs_blocked(date, time)));
+    and (status = 'booked' or (v_at is null and not fs_blocked(date, time) and not fs_cal_busy(consultant_id, date, time)));
   if found then return json_build_object('ok', true); end if;
   select booked_by, status, fs_blocked(date, time) into v_by, v_status, v_blocked
   from fs_slots where id = p_id and (mine is null or consultant_id = mine);
   if not found then return json_build_object('ok', false, 'reason', 'gone'); end if;
   if v_status = 'open' and v_blocked then return json_build_object('ok', false, 'reason', 'blocked'); end if;
   if v_status = 'open' and v_at is not null then return json_build_object('ok', false, 'reason', 'overlap', 'at', v_at); end if;
+  if v_status = 'open' then return json_build_object('ok', false, 'reason', 'calendar'); end if;
   return json_build_object('ok', false, 'reason', 'taken', 'by', v_by);
 end $$;
 
@@ -302,7 +325,7 @@ end $$;
 
 -- ---------- הרשאות: רק פונקציות ה־API פתוחות לדפדפן ----------
 revoke execute on function public.fs_who(text), public.fs_require(text, boolean), public.fs_mine(json),
-  public.fs_blocked(date, text), public.fs_overlap(text), public.fs_require_block(text) from public, anon, authenticated;
+  public.fs_blocked(date, text), public.fs_overlap(text), public.fs_cal_busy(text, date, text), public.fs_require_block(text) from public, anon, authenticated;
 revoke execute on function public.fs_login(text), public.fs_load(text, date, date), public.fs_add_slots(text, jsonb),
   public.fs_remove_slots(text, text[]), public.fs_book(text, text, text, text, text, text, boolean),
   public.fs_unbook(text, text), public.fs_save_config(text, jsonb), public.fs_people_admin(text),

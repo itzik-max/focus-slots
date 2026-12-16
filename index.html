@@ -523,11 +523,12 @@ function meetings(list) {
   });
 }
 /* סלוט פנוי שמתבטל בגלל פגישה של אותה יועצת: הוא מתחיל פחות משעתיים לפניה, או בזמן שהיא מתקיימת (איציק, 15.12.2026).
-   מחזיר את הפגישה שמבטלת אותו, או null. אם הפגישה משתחררת, הסלוט חוזר להיות פנוי */
+   גם סלוט שהיועצת תפוסה בו ביומן גוגל שלה (calBusy, מהשרת) מתבטל.
+   מחזיר את הפגישה שמבטלת אותו, {cal:true} כשזה מהיומן, או null. אם הפגישה משתחררת, הסלוט חוזר להיות פנוי */
 function voidBy(s, list) {
   if (s.status === 'booked') return null;
   for (const x of list || S.slots.values()) if (x.status === 'booked' && x.consultantId === s.consultantId && x.date === s.date && Math.abs(toMin(x.time) - toMin(s.time)) < MEETING_MIN) return x;
-  return null;
+  return s.calBusy ? { cal: true } : null;
 }
 /* נפתחו = פגישות שנקבעו + סלוטים שאפשר לקבוע בהם, לפי רצפים ובלי המבוטלים. פנויים קדימה = פנויים שעוד לא עבר זמנם. לא נוצלו = פנויים שזמנם עבר */
 function count(list) {
@@ -626,9 +627,9 @@ async function addSlots(list) {
 async function markBooked(id, fields, isEdit) {
   const res = await rpc('fs_book', { p_code: S.code, p_id: id, p_name: fields.name || '', p_phone: fields.phone || '',
     p_notes: fields.notes || '', p_location: fields.location ?? null, p_edit: !!isEdit });
-  if (!res.ok) throw { userMsg: res.reason === 'gone' ? 'הסלוט הזה הוסר בינתיים.' : res.reason === 'blocked' ? 'השעה הזו חסומה, אי אפשר לשריין בה.' : res.reason === 'overlap' ? voidMsg(res.at) : 'הסלוט כבר נתפס על ידי ' + (res.by || 'מישהו אחר') + '.' };
+  if (!res.ok) throw { userMsg: res.reason === 'gone' ? 'הסלוט הזה הוסר בינתיים.' : res.reason === 'blocked' ? 'השעה הזו חסומה, אי אפשר לשריין בה.' : res.reason === 'overlap' ? voidMsg({ time: res.at }) : res.reason === 'calendar' ? voidMsg({ cal: true }) : 'הסלוט כבר נתפס על ידי ' + (res.by || 'מישהו אחר') + '.' };
 }
-function voidMsg(at) { return 'הסלוט מבוטל: יש פגישה ב־' + at + ', ופגישת מיקוד נמשכת שעתיים.'; }
+function voidMsg(v) { return v.cal ? 'הסלוט מבוטל: היועצת תפוסה ביומן בשעתיים האלה.' : 'הסלוט מבוטל: יש פגישה ב־' + v.time + ', ופגישת מיקוד נמשכת שעתיים.'; }
 async function markOpen(id) { await rpc('fs_unbook', { p_code: S.code, p_id: id }); }
 
 async function quickBook(id) {
@@ -818,10 +819,10 @@ function renderGrid() {
         const booked = s.status === 'booked', vb = voidBy(s);
         const name = consName(s.consultantId, s.consultantName);
         const sub = booked ? (s.client?.name || '') : vb ? '' : (s.location || '');
-        const label = name + ' · ' + tm + ' · ' + (booked ? 'נתפס' + (s.bookedBy ? ' על ידי ' + s.bookedBy : '') + (sub ? ' · לקוח: ' + sub : '') : vb ? 'מבוטל, יש פגישה ב־' + vb.time : me ? 'פנוי' : 'פנוי, לחצו לסימון כנתפס');
+        const label = name + ' · ' + tm + ' · ' + (booked ? 'נתפס' + (s.bookedBy ? ' על ידי ' + s.bookedBy : '') + (sub ? ' · לקוח: ' + sub : '') : vb ? (vb.cal ? 'מבוטל, תפוסה ביומן' : 'מבוטל, יש פגישה ב־' + vb.time) : me ? 'פנוי' : 'פנוי, לחצו לסימון כנתפס');
         inner += '<div class="cw"><button class="chip' + (booked ? ' booked' : '') + (vb ? ' void' : '') + (past && !booked ? ' dim' : '') + (S.busy.has(id) ? ' busy' : '') +
           '" data-act="slot" data-id="' + esc(id) + '" style="--cc:' + consColor(s.consultantId) + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"><span class="ck">' + (booked ? '✓' : '') + '</span><span class="nm">' +
-          esc(name) + '</span>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '<span class="sub"></span>') + (booked && s.bookedBy ? '<span class="by">' + esc(shortName(s.bookedBy)) + '</span>' : vb ? '<span class="vd">מבוטל</span>' : '') + '</button>' +
+          esc(name) + '</span>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '<span class="sub"></span>') + (booked && s.bookedBy ? '<span class="by">' + esc(shortName(s.bookedBy)) + '</span>' : vb ? '<span class="vd">' + (vb.cal ? 'תפוסה ביומן' : 'מבוטל') + '</span>' : '') + '</button>' +
           (s.consultantId === me && !booked && !past ? '<button class="x" data-act="remove" data-id="' + esc(id) + '" title="הסרת הסלוט" aria-label="הסרת הסלוט">×</button>' : '') + '</div>';
       }
       if (me && !past && !hasMine && !blk) inner += '<button class="add" data-act="add" data-date="' + ds + '" data-time="' + tm + '">+ פתיחת סלוט</button>';
@@ -1111,7 +1112,7 @@ document.getElementById('app').addEventListener('click', async e => {
     if (act === 'blocks') return await blocksDialog();
     if (act === 'slot') {
       const s = S.slots.get(b.dataset.id); if (!s) return;
-      const vb = voidBy(s); if (vb) return toast(voidMsg(vb.time));
+      const vb = voidBy(s); if (vb) return toast(voidMsg(vb));
       if (s.status === 'booked' || isConsultant()) return slotDialog(b.dataset.id);
       return await quickBook(b.dataset.id);
     }
