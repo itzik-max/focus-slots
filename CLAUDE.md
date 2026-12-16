@@ -17,5 +17,5 @@
 - המסד הוא של הדשבורד הניהולי. מריצים SQL עם `scripts/db/pgq.js` שבמאגר `itzik-oz-management-dashboard` (דורש `MGMT_SUPABASE_REF` ו־`MGMT_SUPABASE_DB_PASSWORD` ב־`~/.claude/settings.json`).
 - שינוי בפונקציה: קודם בודקים בתוך `begin` … `rollback`, ואז מעדכנים גם את `supabase/schema.sql`.
 
-## השלב הבא: סנכרון עם יומני גוגל של היועצות (עוד לא נבנה)
+## סנכרון עם יומני גוגל של היועצות (בניסיון מ־16.12.2026)
 המצב והפרטים: ב־`CLAUDE.md` של `itzik-oz-management-dashboard`, בסעיף "סלוטים: סנכרון יומנים".
