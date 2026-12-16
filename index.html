@@ -161,6 +161,20 @@ textarea{resize:vertical;min-height:64px;width:100%}
 .ptile .pbar{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
 .ptile .pbar i{display:block;height:100%;background:#fff;border-radius:3px}
 button.ptile:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 18px 30px -16px var(--cc)}
+/* יעד סלוטים: כמה נפתחו מתוך היעד, וכמה חסרים */
+.ptile .ptg{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.tgmiss,.tgok{border-radius:999px;padding:1px 10px;font-size:12px;font-weight:800;white-space:nowrap}
+.tgmiss i,.tgok i{font-style:normal}
+.ptile .ptg > span:first-child{white-space:nowrap}
+.tgmiss{background:#fff;color:#b3261e}
+.tgok{background:rgba(255,255,255,.22);color:#fff}
+.tbl .tgmiss{background:color-mix(in oklab,var(--danger) 14%,var(--surface));color:var(--danger)}
+.tbl .tgok{background:none;color:var(--muted)}
+.stats dd small{font-size:.65em;font-weight:600;opacity:.75}
+.ringcard .tgmiss{align-self:center}
+.dgrid .tbl th,.dgrid .tbl td{padding-inline:8px}
+.dgrid .tbl th:first-child,.dgrid .tbl td:first-child{padding-inline-start:16px}
+.dgrid .tbl td.mixcell{width:auto;min-width:80px}
 .people.filtering .ptile[aria-pressed="false"]{opacity:.38;filter:saturate(.5)}
 .ptile[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--cc),0 18px 30px -16px var(--cc)}
 
@@ -370,6 +384,9 @@ a.btn{color:inherit;text-decoration:none}
   .ptile .pn b{font-size:14px}
   .ptile .pn small{font-size:11.5px}
   .ptile .pp{font-size:18px}
+  .ptile .ptg{font-size:11.5px;gap:4px}
+  .ptile .ptg i{display:none}
+  .ptile .tgmiss,.ptile .tgok{font-size:11px;padding:1px 7px}
   .daytabs{display:flex}
   .legend{display:none}
 }
@@ -698,21 +715,38 @@ function renderTabs(weeks) {
 
 function weekSlotList(w) { const set = new Set(w.dates.map(ymd)); return [...S.slots.values()].filter(s => set.has(s.date)); }
 
+/* יעדי סלוטים (איציק, 16.12.2026): היעד לכל יועצת מגיע מהשרת. שבוע שחלק ממנו בחודש אחר מקבל חלק יחסי מהיעד */
+const TARGET_FROM = '2026-12-16';
+function targetOf(id, w) {
+  const c = cons(id); if (!c || !c.weekTarget) return 0;
+  if (!w) return ymd(lastOfMonth(S.month)) < TARGET_FROM ? 0 : c.monthTarget;
+  if (ymd(w.dates[w.dates.length - 1]) < TARGET_FROM) return 0;
+  return Math.max(1, Math.round(c.weekTarget * w.dates.length / S.cfg.days.length));
+}
+/* הסכום לכולן. החסר מחושב לכל יועצת בנפרד, כדי שעודף אצל אחת לא יסתיר חוסר אצל אחרת */
+function targetSum(list, w) {
+  let tg = 0, miss = 0;
+  for (const [id, p] of perConsultant(list)) { const x = targetOf(id, w); tg += x; miss += Math.max(0, x - p.t); }
+  return { tg, miss };
+}
+function missHTML(n) { return n ? '<span class="tgmiss">' + (n === 1 ? 'חסר 1' : 'חסרים ' + n) + '<i> ליעד</i></span>' : '<span class="tgok">✓<i> עומדת ביעד</i></span>'; }
+
 /* כרטיס צבעוני ליועצת. בתצוגת השבוע הכרטיס הוא גם כפתור סינון */
-function tileHTML(id, p) {
+function tileHTML(id, p, tg) {
   const name = consName(id, p.name);
   return '<button class="ptile" style="--cc:' + consColor(id) + '" data-act="fcons" data-id="' + esc(id) + '" aria-pressed="' + S.filter.cons.has(id) + '" title="לחיצה מציגה בלוח רק את הסלוטים של ' + esc(name) + '">' + av(name) +
     '<span class="pn"><b>' + esc(name) + '</b><small>' + (p.t ? p.b + ' נתפסו · ' + p.fut + ' פנויים' : 'אין סלוטים') + '</small></span>' +
     '<span class="pp">' + (p.t ? p.p + '<small>%</small>' : '') + '</span>' +
-    '<span class="pbar" title="' + p.b + ' נתפסו מתוך ' + p.t + '"><i style="width:' + p.p + '%"></i></span></button>';
+    '<span class="pbar" title="' + p.b + ' נתפסו מתוך ' + p.t + '"><i style="width:' + p.p + '%"></i></span>' +
+    (tg ? '<span class="ptg"><span>נפתחו ' + p.t + ' מתוך ' + tg + '</span>' + missHTML(Math.max(0, tg - p.t)) + '</span>' : '') + '</button>';
 }
 function stat(k, v, cls) { return '<div><dt>' + k + '</dt><dd class="num' + (cls ? ' ' + cls : '') + '">' + v + '</dd></div>'; }
 /* טבעת התפוסה וארבעת המספרים. row = פריסה לרוחב, עם שורת "על הפרק" */
-function ringHTML(c, row, focus) {
+function ringHTML(c, row, focus, g) {
   const ring = isConsultant() ? ' style="--ring:' + consColor(S.me.id) + '"' : '';
   return '<div class="ringcard' + (row ? ' row' : '') + '"' + ring + '><div class="ring" style="--p:' + c.p + '"><div><b class="num">' + c.p + '<small>%</small></b><span>תפוסה</span></div></div>' +
-    '<dl class="stats">' + stat('נפתחו', c.t) + stat('נתפסו', c.b, 'g') + stat('פנויים קדימה', c.fut) + stat('לא נוצלו', c.gone, 'm') + '</dl>' +
-    (row && focus ? '<p class="focus">' + focus + '</p>' : '') + '</div>';
+    '<dl class="stats">' + stat('נפתחו', c.t + (g?.tg ? '<small> / ' + g.tg + '</small>' : '')) + stat('נתפסו', c.b, 'g') + stat('פנויים קדימה', c.fut) + stat('לא נוצלו', c.gone, 'm') + '</dl>' +
+    (row && g?.miss ? missHTML(g.miss) : '') + (row && focus ? '<p class="focus">' + focus + '</p>' : '') + '</div>';
 }
 function focusLine(list) {
   const c = count(list);
@@ -726,10 +760,10 @@ function focusLine(list) {
 function renderSummary() {
   const w = curWeek(); if (!w) return;
   const list = weekSlotList(w), el = document.getElementById('summary');
-  if (isConsultant()) { el.innerHTML = ringHTML(count(list), true, focusLine(list)); return; }
+  if (isConsultant()) { el.innerHTML = ringHTML(count(list), true, focusLine(list), targetSum(list, w)); return; }
   const per = [...perConsultant(list)], cols = per.length <= 4 ? per.length : Math.min(4, Math.ceil(per.length / 2));
-  el.innerHTML = ringHTML(count(list)) + '<div class="people' + (S.filter.cons.size ? ' filtering' : '') + '" style="--cols:' + (cols || 1) + '">' +
-    (per.map(([id, p]) => tileHTML(id, p)).join('') || '<div class="noone">' + (S.ready ? 'אין עדיין יועצות בלוח.' : 'טוען…') + '</div>') + '</div>';
+  el.innerHTML = ringHTML(count(list), false, '', targetSum(list, w)) + '<div class="people' + (S.filter.cons.size ? ' filtering' : '') + '" style="--cols:' + (cols || 1) + '">' +
+    (per.map(([id, p]) => tileHTML(id, p, targetOf(id, w))).join('') || '<div class="noone">' + (S.ready ? 'אין עדיין יועצות בלוח.' : 'טוען…') + '</div>') + '</div>';
 }
 
 function renderToolbar() {
@@ -840,15 +874,16 @@ function stackBar(p) {
 
 function renderDashboard(weeks) {
   const all = [...S.slots.values()].filter(inMonth), c = count(all), solo = isConsultant();
-  const nums = k => '<td class="n">' + k.t + '</td><td class="n">' + k.b + '</td><td class="n">' + k.fut + '</td><td class="n">' + k.gone + '</td><td class="n pct">' + k.p + '%</td>';
-  const head = (first, extra) => '<thead><tr><th>' + first + '</th>' + (extra || '') + '<th class="n">נפתחו</th><th class="n">נתפסו</th><th class="n">פנויים קדימה</th><th class="n">לא נוצלו</th><th class="n">תפוסה</th>';
+  const mt = targetSum(all), hasT = mt.tg > 0;
+  const nums = (k, g) => (hasT ? '<td class="n">' + (g.tg || '–') + '</td>' : '') + '<td class="n">' + k.t + '</td>' + (hasT ? '<td class="n">' + (g.tg ? (g.miss ? '<span class="tgmiss">' + g.miss + '</span>' : '<span class="tgok">✓</span>') : '–') + '</td>' : '') + '<td class="n">' + k.b + '</td><td class="n">' + k.fut + '</td><td class="n">' + k.gone + '</td><td class="n pct">' + k.p + '%</td>';
+  const head = (first, extra) => '<thead><tr><th>' + first + '</th>' + (extra || '') + (hasT ? '<th class="n">יעד</th>' : '') + '<th class="n">נפתחו</th>' + (hasT ? '<th class="n">חסרים ליעד</th>' : '') + '<th class="n">נתפסו</th><th class="n">פנויים קדימה</th><th class="n">לא נוצלו</th><th class="n">תפוסה</th>';
   const legend = '<span class="slegend"><span><i style="background:var(--ink)"></i>נתפסו</span><span><i style="background:color-mix(in oklab,var(--ink) 30%,var(--surface))"></i>פנויים קדימה</span><span><i class="g"></i>לא נוצלו</span></span>';
 
   const crow = [...perConsultant(all)].map(([id, p]) => { const n = consName(id, p.name);
-    return '<tr style="--cc:' + consColor(id) + '"><td><span class="pname">' + av(n) + esc(n) + '</span></td>' + nums(p) + '<td class="barcell">' + stackBar(p) + '</td></tr>'; }).join('');
+    return '<tr style="--cc:' + consColor(id) + '"><td><span class="pname">' + av(n) + esc(n) + '</span></td>' + nums(p, { tg: targetOf(id), miss: Math.max(0, targetOf(id) - p.t) }) + '<td class="barcell">' + stackBar(p) + '</td></tr>'; }).join('');
   const wrow = weeks.map((w, i) => { const list = weekSlotList(w);
     return '<tr class="link" data-act="tab" data-tab="' + i + '" tabindex="0"><td><b>שבוע ' + (i + 1) + '</b> <span class="cnt">' + rangeLbl(w) + '</span></td>' +
-      (solo ? '' : '<td class="mixcell">' + mixBar(list) + '</td>') + nums(count(list)) + '</tr>'; }).join('');
+      (solo ? '' : '<td class="mixcell">' + mixBar(list) + '</td>') + nums(count(list), targetSum(list, w)) + '</tr>'; }).join('');
 
   const bk = new Map();
   for (const s of meetings(all)) { const k = s.bookedBy || 'לא ידוע'; bk.set(k, (bk.get(k) || 0) + 1); }
@@ -856,11 +891,11 @@ function renderDashboard(weeks) {
   const brow = [...bk].sort((a, b) => b[1] - a[1]).map(([n, v]) => '<tr><td><span class="pname">' + av(n, 'gold') + esc(n) + '</span></td><td class="n">' + v + '</td><td class="n pct">' + pct(v, c.b) + '%</td><td class="barcell"><span class="gbar"><i style="width:' + (v / bmax * 100) + '%"></i></span></td></tr>').join('');
 
   document.getElementById('monthView').innerHTML = '<div class="dash' + (solo ? ' solo-dash' : '') + '">' +
-    '<section class="summary" aria-label="סיכום החודש">' + ringHTML(c, true, focusLine(all)) + '</section>' +
+    '<section class="summary" aria-label="סיכום החודש">' + ringHTML(c, true, focusLine(all), mt) + '</section>' +
     (solo ? '' : '<div class="panel"><div class="ph"><h2>לפי יועצת</h2>' + legend + '</div><div class="tblwrap"><table class="tbl">' + head('יועצת') + '<th></th></tr></thead><tbody>' +
-      (crow || '<tr><td colspan="7">אין עדיין יועצות בלוח.</td></tr>') + '</tbody><tfoot><tr><td>סה״כ</td>' + nums(c) + '<td></td></tr></tfoot></table></div></div>') +
+      (crow || '<tr><td colspan="9">אין עדיין יועצות בלוח.</td></tr>') + '</tbody><tfoot><tr><td>סה״כ</td>' + nums(c, mt) + '<td></td></tr></tfoot></table></div></div>') +
     '<div class="dgrid"><div class="panel"><div class="ph"><h2>לפי שבוע</h2><span class="hint">לחיצה על שבוע פותחת אותו</span></div><div class="tblwrap"><table class="tbl">' + head('שבוע', solo ? '' : '<th>חלוקה בין היועצות</th>') + '</tr></thead><tbody>' + wrow +
-      '</tbody><tfoot><tr><td>סה״כ</td>' + (solo ? '' : '<td>' + mixBar(all) + '</td>') + nums(c) + '</tr></tfoot></table></div></div>' +
+      '</tbody><tfoot><tr><td>סה״כ</td>' + (solo ? '' : '<td>' + mixBar(all) + '</td>') + nums(c, mt) + '</tr></tfoot></table></div></div>' +
     (solo ? '' : '<div class="panel"><div class="ph"><h2>מי שריין</h2><span class="hint">סלוטים שסומנו כנתפסו החודש</span></div>' +
       (brow ? '<div class="tblwrap"><table class="tbl"><thead><tr><th>שם</th><th class="n">שריונים</th><th class="n">מהשריונים</th><th></th></tr></thead><tbody>' + brow + '</tbody></table></div>' : '<p class="empty">עוד לא נתפסו סלוטים החודש.</p>') + '</div>') +
     '</div></div>';

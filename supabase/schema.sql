@@ -65,6 +65,9 @@ create table if not exists public.fs_blocks (
 
 -- סנכרון יומן גוגל (16.12.2026): fs_busy מחזיק רק את הזמנים של אימון/ייעוץ עסקי ופגישת מיקוד. cal_sync = הסנכרון פעיל אצל היועצת הזו.
 -- מנוע הסנכרון (בקשה ועיבוד) נמצא במיגרציה של הדשבורד הניהולי
+-- יעד סלוטים לשבוע ולחודש (איציק, 16.12.2026)
+alter table public.fs_people add column if not exists week_target int;
+alter table public.fs_people add column if not exists month_target int;
 alter table public.fs_people add column if not exists calendar_id text;
 alter table public.fs_people add column if not exists cal_sync boolean not null default false;
 create table if not exists public.fs_busy (
@@ -146,7 +149,7 @@ begin
     'me', me,
     'config', (select config - 'consultants' from fs_settings where id = 1),
     'consultants', coalesce((
-      select json_agg(json_build_object('id', id, 'name', name, 'color', color) order by sort, created_at)
+      select json_agg(json_build_object('id', id, 'name', name, 'color', color, 'weekTarget', week_target, 'monthTarget', month_target) order by sort, created_at)
       from fs_people where role = 'consultant' and active and (mine is null or id = mine)), '[]'::json),
     'slots', coalesce((
       select json_agg(json_build_object(
