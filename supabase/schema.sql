@@ -341,7 +341,8 @@ begin
       from generate_series(p_from - extract(dow from p_from)::int, p_to, interval '7 days') d
       cross join lateral wk_rows(d::date) r
       left join lateral (select id from fs_people where role = 'consultant' and name = r.consultant order by active desc limit 1) p on true
-      where (r.at at time zone 'Asia/Jerusalem')::date between p_from and p_to
+      where wk_counted(r.consultant) -- הפגישות של איציק לא נספרות (איציק, 15.12.2026)
+        and (r.at at time zone 'Asia/Jerusalem')::date between p_from and p_to
     )
     select json_build_object(
       'days', coalesce((select json_object_agg(d, n) from (select to_char(t, 'YYYY-MM-DD') d, count(*) n from m group by 1) x), '{}'::json),
