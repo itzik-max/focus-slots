@@ -121,7 +121,7 @@ button{cursor:pointer}
 .tab[aria-selected="true"] small{color:var(--night-muted)}
 .tab[aria-selected="true"].cur small,.tab[aria-selected="true"] .pc{color:var(--night-gold)}
 .tab[aria-selected="true"] .mix{background:rgba(255,255,255,.12)}
-.tab.sum.first{margin-inline-start:auto}
+.tab.sum.last{margin-inline-start:auto}
 .tab.sum{background:var(--gold-soft);border-color:var(--gold-line)}
 .tab.sum[aria-selected="true"]{background:linear-gradient(135deg,#f3d692,#cf9d43);color:#0b0a08;border-color:transparent}
 .tab.sum[aria-selected="true"] small,.tab.sum[aria-selected="true"] .pc{color:#4a3810}
@@ -384,7 +384,7 @@ a.btn{color:inherit;text-decoration:none}
 .kbox .kl{font-size:13px;font-weight:700}
 .kbox .kv{font-size:27px;font-weight:900;line-height:1.05;direction:ltr;unicode-bidi:isolate}
 .kbox .kv small{font-size:15px;font-weight:700;opacity:.85}
-.kbox .km{grid-column:1/-1;justify-self:start;background:#fff;color:#b3261e;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:800}
+.kbox .km{grid-column:1/-1;justify-self:start;line-height:1.35;background:#fff;color:#b3261e;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:800}
 .kbox.ok{--kc:#0b875b}.kbox.low{--kc:#c64b15}.kbox.free{--kc:#2563d9}.kbox.slots{--kc:#6a44d4}
 .wcard.past .kbox{--kc:var(--sunk);background-image:none;color:var(--ink)}
 .mx{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:13.5px;padding:0 12px 8px}
@@ -396,14 +396,21 @@ a.btn{color:inherit;text-decoration:none}
 .mx td:first-child{border-start-start-radius:12px;border-end-start-radius:12px;padding-inline-start:12px}
 .mx td:last-child{border-start-end-radius:12px;border-end-end-radius:12px}
 .mx tfoot td{background:var(--night)!important;color:var(--night-ink);font-weight:800}
-.mcell{border:0;border-radius:10px;min-width:92px;width:100%;padding:5px 8px;background:transparent;color:inherit;display:block;line-height:1.25}
-.mcell b{font-size:17px;font-weight:900;direction:ltr;unicode-bidi:isolate;display:inline-block}
-.mcell b small{font-size:12px;font-weight:700;opacity:.8}
-.mcell i{display:block;font-style:normal;font-size:11.5px;font-weight:600;opacity:.9}
-.mcell.need{background:#c0312b;color:#fff}.mcell.good{background:#0b875b;color:#fff}
-.mcell:hover{box-shadow:0 0 0 2px var(--gold)}
+.mx thead tr:first-child th{color:var(--ink);font-size:13.5px;font-weight:800;padding-bottom:0}
+.mx thead tr:first-child th small{color:var(--muted);font-size:12px}
+.mx thead tr:nth-child(2) th{text-align:center;position:static;font-size:11.5px;font-weight:600;padding:2px 3px}
+.mx .w1{border-inline-start:3px solid var(--surface)}
+.mx td.k{padding:6px 3px;min-width:42px}
+.mx td.k .numbtn{min-width:36px;padding:3px 8px;border-radius:9px;font-size:17px;font-weight:800;text-align:center}
+.mx td.k.tg .numbtn{font-weight:600;color:var(--muted)}
+.mx tfoot td.k.tg .numbtn{color:var(--night-muted)}
+.mx .need{background:#c0312b;color:#fff}.mx .good{background:#0b875b;color:#fff}
 .mx .tot{font-size:18px;font-weight:900}
 .mx .more{display:inline-block;background:#c0312b;color:#fff;border-radius:999px;padding:2px 13px;font-size:16px;font-weight:900}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trio div{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.trio b{display:block;font-size:24px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
+.trio span{font-size:12.5px;color:var(--muted)}
 .nlist{display:flex;flex-direction:column;gap:5px;max-height:60vh;overflow:auto}
 .nrow{--cc:var(--muted);display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--surface-2);border-inline-start:5px solid var(--cc);border-radius:10px;padding:7px 11px;font-size:13.5px}
 .nrow .w{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12.5px;line-height:1.3}
@@ -428,7 +435,7 @@ a.btn{color:inherit;text-decoration:none}
   .kbox{grid-template-columns:minmax(0,1fr);padding:8px;align-content:start;justify-items:center;text-align:center}
   .kbox .kl{font-size:11.5px;white-space:nowrap}
   .kbox .kv{font-size:24px}
-  .kbox .km{justify-self:center;font-size:11px;padding:1px 8px}
+  .kbox .km{justify-self:center;font-size:11px;padding:1px 8px;border-radius:9px}
   .mx td:first-child,.mx th:first-child{position:sticky;inset-inline-start:0;z-index:1}
   .mx th:first-child{background:var(--surface)}
   .mx .pname .av{display:none}
@@ -775,13 +782,12 @@ function mixBar(list) {
 function renderTabs(weeks) {
   const t = todayYmd();
   const monthList = allSlots().filter(inMonth);
-  document.getElementById('tabs').innerHTML = weeks.map((w, i) => {
+  document.getElementById('tabs').innerHTML = '<button class="tab sum first" role="tab" data-act="tab" data-tab="plan" aria-selected="' + (S.tab === 'plan') + '"><span class="tt"><b>סיכום חודשי</b></span><small>פגישות, סלוטים ויעדים</small></button>' + weeks.map((w, i) => {
     const list = weekSlotList(w), k = count(list);
     const cur = ymd(w.start) <= t && t <= ymd(addDays(w.start, 6));
     return '<button class="tab' + (cur ? ' cur' : '') + '" role="tab" data-act="tab" data-tab="' + i + '" aria-selected="' + (S.tab === i) + '"><span class="tt"><b>שבוע ' + (i + 1) + '</b>' +
       (k.t ? '<span class="pc">' + k.p + '%</span>' : '') + '</span><small>' + rangeLbl(w) + (cur ? ' · השבוע' : '') + '</small>' + mixBar(list) + '</button>';
-  }).join('') + '<button class="tab sum first" role="tab" data-act="tab" data-tab="plan" aria-selected="' + (S.tab === 'plan') + '"><span class="tt"><b>סיכום חודשי</b></span><small>פגישות, סלוטים ויעדים</small></button>' +
-    '<button class="tab sum" role="tab" data-act="tab" data-tab="sum" aria-selected="' + (S.tab === 'sum') + '"><span class="tt"><b>דשבורד</b>' +
+  }).join('') + '<button class="tab sum last" role="tab" data-act="tab" data-tab="sum" aria-selected="' + (S.tab === 'sum') + '"><span class="tt"><b>דשבורד</b>' +
     (monthList.length ? '<span class="pc">' + count(monthList).p + '%</span>' : '') + '</span><small>' + MONTHS[S.month.getMonth()] + '</small>' + mixBar(monthList) + '</button>';
   // בנייד שורת הטאבים נגללת לצדדים: לוודא שהטאב הנבחר נראה, בלי להזיז את הדף למעלה או למטה
   const box = document.getElementById('tabs'), sel = box.querySelector('[aria-selected="true"]');
@@ -1013,29 +1019,33 @@ function renderPlan(weeks) {
   const hero = '<div class="ringcard row"><div class="ring" style="--p:' + p + '"><div><b class="num">' + pct(mTot || 0, mTg) + '<small>%</small></b><span>מהיעד</span></div></div><dl class="stats">' +
     stat('פגישות החודש', n((mTot ?? '–') + '<small> / ' + mTg + '</small>', 'meets'), 'g') + stat(solo ? 'סלוטים פנויים שלי' : 'סלוטים פנויים', n(free, 'free')) + stat('סלוטים חסרים קדימה', n(ahead, 'miss')) + '</dl></div>';
 
+  // אצל מי חסר: עודף אצל יועצת אחת לא מקזז חוסר אצל אחרת, ולכן יכול לחסור גם כשהסכום מעל היעד
+  const missWho = x => { if (solo) return ''; const l = [...x.per].filter(([id, q]) => targetOf(id, x.w) > q.t).map(([id]) => id); return ' אצל ' + (l.length === 1 ? esc(consName(l[0]).split(' ')[0]) : l.length + ' יועצות'); };
   const cards = wk.map((x, i) => {
     const cur = ymd(x.w.start) <= t && t <= ymd(addDays(x.w.start, 6)), mMiss = x.m === null ? 0 : Math.max(0, x.mt - x.m);
     return '<article class="wcard' + (cur ? ' cur' : '') + (x.end ? ' past' : '') + '"><button class="wh" data-act="tab" data-tab="' + i + '" title="פתיחת השבוע בלוח"><b>שבוע ' + (i + 1) + (cur ? ' · השבוע' : '') + '</b><span>' + rangeLbl(x.w) + '</span></button><div class="wb">' +
       '<button class="kbox ' + (mMiss ? 'low' : 'ok') + '"' + pAttr('meets', i) + '><span class="kl">פגישות</span><span class="kv">' + (x.m ?? '–') + '<small>/' + x.mt + '</small></span>' + (mMiss && !x.end ? '<span class="km">' + missM(mMiss) + '</span>' : '') + '</button>' +
       '<button class="kbox free"' + pAttr('free', i) + '><span class="kl">' + (solo ? 'פנויים שלי' : 'סלוטים פנויים') + '</span><span class="kv">' + x.c.fut + '</span></button>' +
-      '<button class="kbox slots"' + pAttr('miss', i) + '><span class="kl">סלוטים שנפתחו</span><span class="kv">' + x.c.t + (x.tg.tg ? '<small>/' + x.tg.tg + '</small>' : '') + '</span>' + (x.tg.miss && !x.end ? '<span class="km">' + missS(x.tg.miss) + '</span>' : '') + '</button></div></article>';
+      '<button class="kbox slots"' + pAttr('miss', i) + '><span class="kl">סלוטים שניתנו</span><span class="kv">' + x.c.t + (x.tg.tg ? '<small>/' + x.tg.tg + '</small>' : '') + '</span>' + (x.tg.miss && !x.end ? '<span class="km">' + missS(x.tg.miss) + missWho(x) + '</span>' : '') + '</button></div></article>';
   }).join('');
 
   const ids = new Set(S.cfg.consultants.map(c => c.id)); wk.forEach(x => x.per.forEach((_, id) => ids.add(id)));
   const rows = [...ids].map(id => ({ id, name: consName(id, wk.map(x => x.per.get(id)?.name).find(Boolean)), ahead: sum(x => x.ahead ? Math.max(0, targetOf(id, x.w) - (x.per.get(id)?.t || 0)) : 0), m: meetList(null, id).length })).sort((a, b) => b.ahead - a.ahead);
-  const mcell = (v, i, id, cls, sub) => '<td><button class="mcell' + cls + '"' + pAttr('cell', i, id) + '><b>' + v + '</b><i>' + sub + '</i></button></td>';
-  const mLbl = k => k === 1 ? 'פגישה אחת' : k ? k + ' פגישות' : 'אין פגישות';
+  // לכל שבוע שלושה מספרים: יעד הסלוטים, כמה ניתנו, וכמה פגישות יש (איציק, 17.12.2026)
+  const trio = (i, id, tg, v, m, cls) => { const b = (x, c) => '<button class="numbtn' + (c || '') + '"' + pAttr('cell', i, id) + '>' + x + '</button>';
+    return '<td class="k tg w1">' + b(tg || '–') + '</td><td class="k">' + b(v, cls) + '</td><td class="k">' + b(m) + '</td>'; };
   const body = rows.map(r => '<tr style="--cc:' + consColor(r.id) + '"><td><span class="pname">' + av(r.name) + esc(r.name) + '</span></td>' + wk.map((x, i) => {
     const q = x.per.get(r.id), v = q ? q.t : 0, tg = targetOf(r.id, x.w);
-    return mcell(v + (tg ? '<small>/' + tg + '</small>' : ''), i, r.id, tg && !x.end ? (v < tg ? ' need' : ' good') : '', mLbl(meetList(x.w, r.id).length));
-  }).join('') + '<td class="tot"><button class="numbtn"' + pAttr('meets', null, r.id) + '>' + r.m + '</button></td><td><button class="numbtn' + (r.ahead ? ' more' : '') + '"' + pAttr('miss', null, r.id) + '>' + (r.ahead || '✓') + '</button></td></tr>').join('');
+    return trio(i, r.id, tg, v, meetList(x.w, r.id).length, tg && !x.end ? (v < tg ? ' need' : ' good') : '');
+  }).join('') + '<td class="tot w1"><button class="numbtn"' + pAttr('meets', null, r.id) + '>' + r.m + '</button></td><td><button class="numbtn' + (r.ahead ? ' more' : '') + '"' + pAttr('miss', null, r.id) + '>' + (r.ahead || '✓') + '</button></td></tr>').join('');
   // פגישות של מי שלא מופיע בלוח (איציק): בלי סלוטים ובלי יעד, כדי שהסכום יתאים
   const extra = [...new Set((S.meets?.list || []).filter(m => !m.consultantId || !ids.has(m.consultantId)).map(m => m.consultantId || m.consultantName))].map(id => { const l = meetList(null, id), name = l[0].consultantName || 'בלי יועץ';
-    return '<tr><td><span class="pname">' + av(name, 'gold') + esc(name) + '</span></td>' + wk.map((x, i) => { const k = id ? meetList(x.w, id).length : 0; return k ? mcell('–', i, id, '', mLbl(k)) : '<td>–</td>'; }).join('') + '<td class="tot"><button class="numbtn"' + pAttr('meets', null, id) + '>' + l.length + '</button></td><td>–</td></tr>'; }).join('');
-  const foot = solo ? '' : '<tfoot><tr><td>סה״כ</td>' + wk.map((x, i) => mcell(x.c.t + (x.tg.tg ? '<small>/' + x.tg.tg + '</small>' : ''), i, '', '', mLbl(x.m || 0))).join('') + '<td class="tot">' + n(mTot ?? '–', 'meets') + '</td><td class="tot">' + n(ahead, 'miss') + '</td></tr></tfoot>';
+    return '<tr><td><span class="pname">' + av(name, 'gold') + esc(name) + '</span></td>' + wk.map((x, i) => { const k = id ? meetList(x.w, id).length : 0; return trio(i, id, 0, '–', k); }).join('') + '<td class="tot"><button class="numbtn"' + pAttr('meets', null, id) + '>' + l.length + '</button></td><td>–</td></tr>'; }).join('');
+  const foot = solo ? '' : '<tfoot><tr><td>סה״כ</td>' + wk.map((x, i) => trio(i, '', x.tg.tg, x.c.t, x.m ?? '–')).join('') + '<td class="tot">' + n(mTot ?? '–', 'meets') + '</td><td class="tot">' + n(ahead, 'miss') + '</td></tr></tfoot>';
 
-  const html = hero + '<div class="wcards">' + cards + '</div><div class="panel"><div class="ph"><h2>' + (solo ? 'הסלוטים שלי מול היעד' : 'סלוטים מול היעד, לפי יועצת') + '</h2></div><div class="tblwrap"><table class="mx"><thead><tr><th>יועצת</th>' +
-    wk.map((x, i) => '<th>שבוע ' + (i + 1) + '<small>' + rangeLbl(x.w) + '</small></th>').join('') + '<th>פגישות<small>החודש</small></th><th>חסרים<small>קדימה</small></th></tr></thead><tbody>' + body + extra + '</tbody>' + foot + '</table></div></div>';
+  const html = hero + '<div class="wcards">' + cards + '</div><div class="panel"><div class="ph"><h2>' + (solo ? 'הסלוטים שלי מול היעד' : 'סלוטים מול היעד, לפי יועצת') + '</h2></div><div class="tblwrap"><table class="mx"><thead><tr><th rowspan="2">יועצת</th>' +
+    wk.map((x, i) => '<th colspan="3">שבוע ' + (i + 1) + '<small>' + rangeLbl(x.w) + '</small></th>').join('') + '<th rowspan="2">פגישות<small>החודש</small></th><th rowspan="2">סלוטים חסרים<small>קדימה</small></th></tr><tr>' +
+    wk.map(() => '<th>יעד</th><th>ניתנו</th><th>פגישות</th>').join('') + '</tr></thead><tbody>' + body + extra + '</tbody>' + foot + '</table></div></div>';
   // הלוח מתרענן כל 15 שניות: מציירים מחדש רק כשמשהו השתנה, כדי שהגלילה בנייד לא תקפוץ
   if (el._html !== html) { el._html = html; el.innerHTML = html; }
 }
@@ -1054,8 +1064,10 @@ function planDialog(kind, w, cid) {
   const miss = () => { const ws = w ? [w] : monthWeeks().filter(weekAhead), out = [];
     for (const x of ws) for (const c of S.cfg.consultants) { if (cid && c.id !== cid) continue; const k = missOf(c.id, x), tg = targetOf(c.id, x); if (w ? tg : k) out.push([k, row(c.id, rangeLbl(x), esc(c.name), 'נפתחו ' + (tg && perConsultant(weekSlotList(x)).get(c.id).t) + ' מתוך ' + tg, k ? missS(k) : '✓')]); }
     return '<p class="sec">' + (w ? 'סלוטים מול היעד' : 'סלוטים חסרים קדימה') + '</p>' + (out.length ? '<div class="nlist">' + (w ? out.sort((a, b) => b[0] - a[0]) : out).map(x => x[1]).join('') + '</div>' : '<p class="note">' + (w ? 'אין יעד לשבוע הזה.' : 'לא חסרים סלוטים.') + '</p>'); };
+  const trioLine = () => { const tg = cid ? targetOf(cid, w) : targetSum(list, w).tg, box = (k, v) => '<div><b>' + v + '</b><span>' + k + '</span></div>';
+    return '<div class="trio">' + box('יעד סלוטים', tg || '–') + box('סלוטים שניתנו', count(list).t) + box('פגישות', cid || isConsultant() ? meetList(w, cid).length : meetCount(w) ?? '–') + '</div>'; };
   const who = cid ? (cons(cid)?.name || meetList(null, cid)[0]?.consultantName || 'יועצת') + ' · ' : '';
-  openDlg('<h3>' + esc(who) + (w ? rangeLbl(w) : MONTHS[S.month.getMonth()]) + '</h3>' + (kind === 'meets' ? meets() : kind === 'free' ? free() : kind === 'miss' ? miss() : meets() + free()) +
+  openDlg('<h3>' + esc(who) + (w ? rangeLbl(w) : MONTHS[S.month.getMonth()]) + '</h3>' + (kind === 'meets' ? meets() : kind === 'free' ? free() : kind === 'miss' ? miss() : trioLine() + meets() + free()) +
     '<div class="acts"><button class="btn primary" type="submit" value="cancel">סגירה</button></div>', null, false, true);
 }
 
