@@ -326,6 +326,32 @@ begin
   return fs_blocks_list(p_code);
 end $$;
 
+-- ---------- פגישות מהיומן, לסיכום החודשי (דורש את wk_rows של הדשבורד הניהולי) ----------
+-- מערכת הסלוטים: פגישות המיקוד האמיתיות מהיומן, לסיכום השבועי והחודשי (איציק, 17.12.2026)
+-- המקור הוא wk_rows, אותן פגישות שבדשבורד ובמייל של יום חמישי (בלי בוטלו, נדחו ונמחקו), ראשון עד חמישי.
+-- יועצת מקבלת רק את הפגישות שלה, ובנוסף כמה פגישות יש לכולם בכל יום, בלי שמות.
+create or replace function public.fs_meets(p_code text, p_from date, p_to date) returns json
+language plpgsql stable security definer set search_path = public as $$
+declare me json := fs_require(p_code); mine text := fs_mine(me);
+begin
+  if p_to - p_from > 62 then raise exception 'range_too_long'; end if;
+  return (
+    with m as (
+      select r.person, r.consultant, r.st, r.at at time zone 'Asia/Jerusalem' t, p.id cid
+      from generate_series(p_from - extract(dow from p_from)::int, p_to, interval '7 days') d
+      cross join lateral wk_rows(d::date) r
+      left join lateral (select id from fs_people where role = 'consultant' and name = r.consultant order by active desc limit 1) p on true
+      where (r.at at time zone 'Asia/Jerusalem')::date between p_from and p_to
+    )
+    select json_build_object(
+      'days', coalesce((select json_object_agg(d, n) from (select to_char(t, 'YYYY-MM-DD') d, count(*) n from m group by 1) x), '{}'::json),
+      'list', coalesce((select json_agg(json_build_object('date', to_char(t, 'YYYY-MM-DD'), 'time', to_char(t, 'HH24:MI'), 'person', coalesce(person, ''),
+                'consultantId', cid, 'consultantName', coalesce(consultant, ''), 'st', st) order by t)
+              from m where mine is null or cid = mine), '[]'::json)));
+end $$;
+revoke execute on function public.fs_meets(text, date, date) from public;
+grant execute on function public.fs_meets(text, date, date) to anon, authenticated;
+
 -- ---------- הרשאות: רק פונקציות ה־API פתוחות לדפדפן ----------
 revoke execute on function public.fs_who(text), public.fs_require(text, boolean), public.fs_mine(json),
   public.fs_blocked(date, text), public.fs_overlap(text), public.fs_cal_busy(text, date, text), public.fs_require_block(text) from public, anon, authenticated;

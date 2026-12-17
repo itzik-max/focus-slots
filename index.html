@@ -121,7 +121,8 @@ button{cursor:pointer}
 .tab[aria-selected="true"] small{color:var(--night-muted)}
 .tab[aria-selected="true"].cur small,.tab[aria-selected="true"] .pc{color:var(--night-gold)}
 .tab[aria-selected="true"] .mix{background:rgba(255,255,255,.12)}
-.tab.sum{margin-inline-start:auto;background:var(--gold-soft);border-color:var(--gold-line)}
+.tab.sum.first{margin-inline-start:auto}
+.tab.sum{background:var(--gold-soft);border-color:var(--gold-line)}
 .tab.sum[aria-selected="true"]{background:linear-gradient(135deg,#f3d692,#cf9d43);color:#0b0a08;border-color:transparent}
 .tab.sum[aria-selected="true"] small,.tab.sum[aria-selected="true"] .pc{color:#4a3810}
 .tab.sum[aria-selected="true"] .mix{background:rgba(0,0,0,.14)}
@@ -366,6 +367,51 @@ a.btn{color:inherit;text-decoration:none}
 #toolbar,#filters{animation-delay:.15s}
 #weekView>.gridwrap{animation-delay:.2s}
 
+/* סיכום חודשי: כרטיס לכל שבוע, וטבלת יועצות מול שבועות. כל מספר נלחץ ופותח את השמות */
+.plan{display:flex;flex-direction:column;gap:14px}
+.numbtn{border:0;background:none;padding:0;color:inherit;font:inherit;text-align:inherit;cursor:pointer}
+.numbtn:hover{text-decoration:underline;text-underline-offset:4px}
+.wcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.wcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);display:flex;flex-direction:column}
+.wcard .wh{border:0;background:var(--night);color:var(--night-ink);padding:10px 14px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;text-align:start}
+.wcard .wh b{font-weight:800;font-size:15px}
+.wcard .wh span{font-size:12.5px;color:var(--night-muted);font-variant-numeric:tabular-nums}
+.wcard.cur .wh{background:linear-gradient(135deg,#f6dc9c,#d4a44c);color:#0b0a08}
+.wcard.cur .wh span{color:#4a3810}
+.wcard .wb{padding:12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.kbox{--kc:var(--c0);border:0;border-radius:13px;padding:10px 12px;background:var(--kc);background-image:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0) 70%);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;text-align:start;font-variant-numeric:tabular-nums;transition:transform .15s}
+.kbox:hover{transform:translateY(-1px)}
+.kbox .kl{font-size:13px;font-weight:700}
+.kbox .kv{font-size:27px;font-weight:900;line-height:1.05;direction:ltr;unicode-bidi:isolate}
+.kbox .kv small{font-size:15px;font-weight:700;opacity:.85}
+.kbox .km{grid-column:1/-1;justify-self:start;background:#fff;color:#b3261e;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:800}
+.kbox.ok{--kc:#0b875b}.kbox.low{--kc:#c64b15}.kbox.free{--kc:#2563d9}.kbox.slots{--kc:#6a44d4}
+.wcard.past .kbox{--kc:var(--sunk);background-image:none;color:var(--ink)}
+.mx{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:13.5px;padding:0 12px 8px}
+.mx th{font-weight:700;font-size:12.5px;color:var(--muted);padding:4px 6px;text-align:center;white-space:nowrap;line-height:1.3}
+.mx th small{display:block;font-weight:500;font-variant-numeric:tabular-nums}
+.mx th:first-child,.mx td:first-child{text-align:start}
+.mx td{padding:6px;text-align:center;background:var(--surface-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mx tbody tr:nth-child(even) td{background:var(--sunk)}
+.mx td:first-child{border-start-start-radius:12px;border-end-start-radius:12px;padding-inline-start:12px}
+.mx td:last-child{border-start-end-radius:12px;border-end-end-radius:12px}
+.mx tfoot td{background:var(--night)!important;color:var(--night-ink);font-weight:800}
+.mcell{border:0;border-radius:10px;min-width:92px;width:100%;padding:5px 8px;background:transparent;color:inherit;display:block;line-height:1.25}
+.mcell b{font-size:17px;font-weight:900;direction:ltr;unicode-bidi:isolate;display:inline-block}
+.mcell b small{font-size:12px;font-weight:700;opacity:.8}
+.mcell i{display:block;font-style:normal;font-size:11.5px;font-weight:600;opacity:.9}
+.mcell.need{background:#c0312b;color:#fff}.mcell.good{background:#0b875b;color:#fff}
+.mcell:hover{box-shadow:0 0 0 2px var(--gold)}
+.mx .tot{font-size:18px;font-weight:900}
+.mx .more{display:inline-block;background:#c0312b;color:#fff;border-radius:999px;padding:2px 13px;font-size:16px;font-weight:900}
+.nlist{display:flex;flex-direction:column;gap:5px;max-height:60vh;overflow:auto}
+.nrow{--cc:var(--muted);display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--surface-2);border-inline-start:5px solid var(--cc);border-radius:10px;padding:7px 11px;font-size:13.5px}
+.nrow .w{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12.5px;line-height:1.3}
+.nrow b{font-weight:700;display:block;line-height:1.3}
+.nrow small{color:var(--muted);font-size:12px}
+.nrow .r{font-size:12.5px;font-weight:700;white-space:nowrap}
+.chip.meet .by{background:var(--night);color:var(--night-gold)}
+
 @media (max-width:900px){.summary{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){
   #app{padding-top:10px;gap:12px}
@@ -376,6 +422,17 @@ a.btn{color:inherit;text-decoration:none}
   .logo{width:42px;height:42px}
   .monthnav{margin-inline-start:0;width:100%;justify-content:space-between}
   .tab{flex:0 0 auto;min-width:118px}
+  .wcards{grid-template-columns:minmax(0,1fr)}
+  .wcard.past{order:1}
+  .wcard .wb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px}
+  .kbox{grid-template-columns:minmax(0,1fr);padding:8px;align-content:start;justify-items:center;text-align:center}
+  .kbox .kl{font-size:11.5px;white-space:nowrap}
+  .kbox .kv{font-size:24px}
+  .kbox .km{justify-self:center;font-size:11px;padding:1px 8px}
+  .mx td:first-child,.mx th:first-child{position:sticky;inset-inline-start:0;z-index:1}
+  .mx th:first-child{background:var(--surface)}
+  .mx .pname .av{display:none}
+  .nrow{grid-template-columns:88px minmax(0,1fr) auto}
   .ringcard{padding:12px 16px}
   .ring{width:78px;height:78px}
   .people{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -421,6 +478,7 @@ a.btn{color:inherit;text-decoration:none}
   </section>
 
   <section id="monthView" hidden style="display:flex;flex-direction:column;gap:14px"></section>
+  <section id="planView" class="plan" hidden></section>
 </div>
 
 <dialog id="dlg"><form class="dlg" id="dlgBody" method="dialog"></form></dialog>
@@ -448,8 +506,9 @@ const S = {
   code: store.get('fs-code'), me: null,
   cfg: { ...DEFAULT_CFG }, ready: false,
   slots: new Map(), blocks: [], loadSeq: 0,
+  meets: null, meetsAt: 0, virt: [],
   month: firstOfMonth(new Date()),
-  tab: null,
+  tab: new URLSearchParams(location.search).get('tab') === 'plan' ? 'plan' : null,
   filter: { cons: new Set(), loc: '', openOnly: false },
   day: new Date().getDay(),
   newLoc: '', busy: new Set()
@@ -544,7 +603,7 @@ function meetings(list) {
    מחזיר את הפגישה שמבטלת אותו, {cal:true} כשזה מהיומן, או null. אם הפגישה משתחררת, הסלוט חוזר להיות פנוי */
 function voidBy(s, list) {
   if (s.status === 'booked') return null;
-  for (const x of list || S.slots.values()) if (x.status === 'booked' && x.consultantId === s.consultantId && x.date === s.date && Math.abs(toMin(x.time) - toMin(s.time)) < MEETING_MIN) return x;
+  for (const x of list || allSlots()) if (x.status === 'booked' && x.consultantId === s.consultantId && x.date === s.date && Math.abs(toMin(x.time) - toMin(s.time)) < MEETING_MIN) return x;
   return s.calBusy ? { cal: true } : null;
 }
 /* נפתחו = פגישות שנקבעו + סלוטים שאפשר לקבוע בהם, לפי רצפים ובלי המבוטלים. פנויים קדימה = פנויים שעוד לא עבר זמנם. לא נוצלו = פנויים שזמנם עבר */
@@ -613,7 +672,7 @@ function setUrlCode(code) {
   history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
 }
 function signOut() {
-  S.code = null; S.me = null; S.ready = false; S.slots = new Map(); S.blocks = []; S.filter.cons.clear();
+  S.code = null; S.me = null; S.ready = false; S.slots = new Map(); S.blocks = []; S.meets = null; S.virt = []; S.filter.cons.clear();
   store.set('fs-code', null); setUrlCode(null); render();
 }
 function onBadCode() { signOut(); setTimeout(() => codeDialog('הקישור הזה כבר לא פעיל. בקשו ממנהל הלוח קישור חדש.')); }
@@ -629,6 +688,18 @@ async function load() {
   S.blocks = res.blocks || [];
   S.ready = true;
   render();
+  if (S.meets?.key !== ymd(S.month) || Date.now() - S.meetsAt > 120000) loadMeets();
+}
+/* הפגישות האמיתיות מהיומן (אותן פגישות שבדשבורד הניהולי). נטענות בכניסה לחודש, ואחר כך כל שתי דקות */
+async function loadMeets() {
+  const key = ymd(S.month), code = S.code;
+  S.meetsAt = Date.now();
+  try {
+    const r = await rpc('fs_meets', { p_code: code, p_from: key, p_to: ymd(lastOfMonth(S.month)) });
+    if (key !== ymd(S.month) || code !== S.code) return;
+    S.meets = { key, days: r.days || {}, list: r.list || [] };
+    render();
+  } catch (e) { console.warn(e); }
 }
 function refresh() { return load().catch(e => { console.warn(e); if (e?.network) setBanner('אין חיבור לשרת. הנתונים יתעדכנו כשהחיבור יחזור.', 'warn'); }); }
 async function signIn(code) {
@@ -666,15 +737,18 @@ function setBanner(html, kind) {
 
 function render() {
   const weeks = monthWeeks();
+  buildVirt();
   if (S.tab === null || (typeof S.tab === 'number' && S.tab >= weeks.length)) S.tab = defaultTab();
   document.documentElement.classList.toggle('solo', isConsultant());
   renderWho(); renderMonthLbl(); renderTabs(weeks);
   if (!CONF.url || !CONF.key) setBanner('האתר עוד לא מחובר למסד הנתונים. צריך למלא את הקובץ config.js.', 'warn');
   else if (S.code) setBanner('');
-  const sum = S.tab === 'sum';
-  document.getElementById('weekView').hidden = sum;
+  const sum = S.tab === 'sum', plan = S.tab === 'plan';
+  document.getElementById('weekView').hidden = sum || plan;
   document.getElementById('monthView').hidden = !sum;
-  if (sum) renderDashboard(weeks);
+  document.getElementById('planView').hidden = !plan;
+  if (plan) renderPlan(weeks);
+  else if (sum) renderDashboard(weeks);
   else { renderSummary(); renderToolbar(); renderFilters(); renderDayTabs(); renderGrid(); }
 }
 
@@ -700,20 +774,34 @@ function mixBar(list) {
 
 function renderTabs(weeks) {
   const t = todayYmd();
-  const monthList = [...S.slots.values()].filter(inMonth);
+  const monthList = allSlots().filter(inMonth);
   document.getElementById('tabs').innerHTML = weeks.map((w, i) => {
     const list = weekSlotList(w), k = count(list);
     const cur = ymd(w.start) <= t && t <= ymd(addDays(w.start, 6));
     return '<button class="tab' + (cur ? ' cur' : '') + '" role="tab" data-act="tab" data-tab="' + i + '" aria-selected="' + (S.tab === i) + '"><span class="tt"><b>שבוע ' + (i + 1) + '</b>' +
       (k.t ? '<span class="pc">' + k.p + '%</span>' : '') + '</span><small>' + rangeLbl(w) + (cur ? ' · השבוע' : '') + '</small>' + mixBar(list) + '</button>';
-  }).join('') + '<button class="tab sum" role="tab" data-act="tab" data-tab="sum" aria-selected="' + (S.tab === 'sum') + '"><span class="tt"><b>דשבורד</b>' +
+  }).join('') + '<button class="tab sum first" role="tab" data-act="tab" data-tab="plan" aria-selected="' + (S.tab === 'plan') + '"><span class="tt"><b>סיכום חודשי</b></span><small>פגישות, סלוטים ויעדים</small></button>' +
+    '<button class="tab sum" role="tab" data-act="tab" data-tab="sum" aria-selected="' + (S.tab === 'sum') + '"><span class="tt"><b>דשבורד</b>' +
     (monthList.length ? '<span class="pc">' + count(monthList).p + '%</span>' : '') + '</span><small>' + MONTHS[S.month.getMonth()] + '</small>' + mixBar(monthList) + '</button>';
   // בנייד שורת הטאבים נגללת לצדדים: לוודא שהטאב הנבחר נראה, בלי להזיז את הדף למעלה או למטה
   const box = document.getElementById('tabs'), sel = box.querySelector('[aria-selected="true"]');
   if (sel) { const a = sel.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) box.scrollLeft += (a.left + a.width / 2) - (b.left + b.width / 2); }
 }
 
-function weekSlotList(w) { const set = new Set(w.dates.map(ymd)); return [...S.slots.values()].filter(s => set.has(s.date)); }
+function weekSlotList(w) { const set = new Set(w.dates.map(ymd)); return allSlots().filter(s => set.has(s.date)); }
+/* הסלוטים שבלוח, ועוד פגישות שקיימות ביומן ולא סומנו בלוח: הן נספרות כסלוט שנתפס ומוצגות עם התגית "יומן" (איציק, 17.12.2026).
+   פגישה ביומן ושריון של אותה יועצת בהפרש של פחות משעתיים הם אותה פגישה */
+function allSlots() { return [...S.slots.values(), ...S.virt]; }
+function buildVirt() {
+  const booked = [...S.slots.values()].filter(s => s.status === 'booked');
+  S.virt = (S.meets?.list || []).filter(m => m.consultantId && !booked.some(s => s.consultantId === m.consultantId && s.date === m.date && Math.abs(toMin(s.time) - toMin(m.time)) < MEETING_MIN))
+    .map(m => ({ id: 'meet_' + slotId(m.date, m.time, m.consultantId), meet: true, status: 'booked', date: m.date, time: m.time, consultantId: m.consultantId, consultantName: m.consultantName, location: '', client: { name: m.person } }));
+}
+/* יעד הפגישות השבועי לכל הצוות (איציק, 17.12.2026). שבוע שחלק ממנו בחודש אחר מקבל חלק יחסי */
+const MEET_TARGET = 10;
+function meetTarget(w) { return Math.max(1, Math.round(MEET_TARGET * w.dates.length / S.cfg.days.length)); }
+function meetCount(w) { return S.meets ? w.dates.reduce((n, d) => n + (S.meets.days[ymd(d)] || 0), 0) : null; }
+function meetList(w, cid) { const set = w && new Set(w.dates.map(ymd)); return (S.meets?.list || []).filter(m => (!set || set.has(m.date)) && (!cid || (m.consultantId || m.consultantName) === cid)); }
 
 /* יעדי סלוטים (איציק, 16.12.2026): היעד לכל יועצת מגיע מהשרת. שבוע שחלק ממנו בחודש אחר מקבל חלק יחסי מהיעד */
 const TARGET_FROM = '2026-12-16';
@@ -742,10 +830,10 @@ function tileHTML(id, p, tg) {
 }
 function stat(k, v, cls) { return '<div><dt>' + k + '</dt><dd class="num' + (cls ? ' ' + cls : '') + '">' + v + '</dd></div>'; }
 /* טבעת התפוסה וארבעת המספרים. row = פריסה לרוחב, עם שורת "על הפרק" */
-function ringHTML(c, row, focus, g) {
+function ringHTML(c, row, focus, g, w) {
   const ring = isConsultant() ? ' style="--ring:' + consColor(S.me.id) + '"' : '';
   return '<div class="ringcard' + (row ? ' row' : '') + '"' + ring + '><div class="ring" style="--p:' + c.p + '"><div><b class="num">' + c.p + '<small>%</small></b><span>תפוסה</span></div></div>' +
-    '<dl class="stats">' + stat('נפתחו', c.t + (g?.tg ? '<small> / ' + g.tg + '</small>' : '')) + stat('נתפסו', c.b, 'g') + stat('פנויים קדימה', c.fut) + stat('לא נוצלו', c.gone, 'm') + '</dl>' +
+    '<dl class="stats">' + (w ? stat('פגישות השבוע', (meetCount(w) ?? '–') + '<small> / ' + meetTarget(w) + '</small>', 'g') : '') + stat('נפתחו', c.t + (g?.tg ? '<small> / ' + g.tg + '</small>' : '')) + stat('נתפסו', c.b, 'g') + stat('פנויים קדימה', c.fut) + stat('לא נוצלו', c.gone, 'm') + '</dl>' +
     (row && g?.miss ? missHTML(g.miss) : '') + (row && focus ? '<p class="focus">' + focus + '</p>' : '') + '</div>';
 }
 function focusLine(list) {
@@ -760,9 +848,9 @@ function focusLine(list) {
 function renderSummary() {
   const w = curWeek(); if (!w) return;
   const list = weekSlotList(w), el = document.getElementById('summary');
-  if (isConsultant()) { el.innerHTML = ringHTML(count(list), true, focusLine(list), targetSum(list, w)); return; }
+  if (isConsultant()) { el.innerHTML = ringHTML(count(list), true, focusLine(list), targetSum(list, w), w); return; }
   const per = [...perConsultant(list)], cols = per.length <= 4 ? per.length : Math.min(4, Math.ceil(per.length / 2));
-  el.innerHTML = ringHTML(count(list), false, '', targetSum(list, w)) + '<div class="people' + (S.filter.cons.size ? ' filtering' : '') + '" style="--cols:' + (cols || 1) + '">' +
+  el.innerHTML = ringHTML(count(list), false, '', targetSum(list, w), w) + '<div class="people' + (S.filter.cons.size ? ' filtering' : '') + '" style="--cols:' + (cols || 1) + '">' +
     (per.map(([id, p]) => tileHTML(id, p, targetOf(id, w))).join('') || '<div class="noone">' + (S.ready ? 'אין עדיין יועצות בלוח.' : 'טוען…') + '</div>') + '</div>';
 }
 
@@ -812,6 +900,9 @@ function renderDayTabs() {
 function cellSlots(date, time) {
   const out = [];
   for (const [id, s] of S.slots) if (s.date === date && s.time === time) out.push([id, s]);
+  // פגישה מהיומן יושבת בשורה של חצי השעה שלה. אם היא מחוץ לשעות הלוח, בשורה הראשונה או האחרונה
+  const st = S.cfg.step || 30, a = toMin(S.cfg.start), b = toMin(S.cfg.end);
+  for (const s of S.virt) if (s.date === date && Math.min(b, Math.max(a, a + Math.floor((toMin(s.time) - a) / st) * st)) === toMin(time)) out.push([s.id, s]);
   const idx = id => { const i = S.cfg.consultants.findIndex(c => c.id === id); return i < 0 ? 99 : i; };
   return out.sort((a, b) => idx(a[1].consultantId) - idx(b[1].consultantId));
 }
@@ -852,11 +943,11 @@ function renderGrid() {
         if (!passes(s)) continue;
         const booked = s.status === 'booked', vb = voidBy(s);
         const name = consName(s.consultantId, s.consultantName);
-        const sub = booked ? (s.client?.name || '') : vb ? '' : (s.location || '');
+        const sub = s.meet ? s.time + ' ' + s.client.name : booked ? (s.client?.name || '') : vb ? '' : (s.location || '');
         const label = name + ' · ' + tm + ' · ' + (booked ? 'נתפס' + (s.bookedBy ? ' על ידי ' + s.bookedBy : '') + (sub ? ' · לקוח: ' + sub : '') : vb ? (vb.cal ? 'מבוטל, תפוסה ביומן' : 'מבוטל, יש פגישה ב־' + vb.time) : me ? 'פנוי' : 'פנוי, לחצו לסימון כנתפס');
-        inner += '<div class="cw"><button class="chip' + (booked ? ' booked' : '') + (vb ? ' void' : '') + (past && !booked ? ' dim' : '') + (S.busy.has(id) ? ' busy' : '') +
+        inner += '<div class="cw"><button class="chip' + (booked ? ' booked' : '') + (s.meet ? ' meet' : '') + (vb ? ' void' : '') + (past && !booked ? ' dim' : '') + (S.busy.has(id) ? ' busy' : '') +
           '" data-act="slot" data-id="' + esc(id) + '" style="--cc:' + consColor(s.consultantId) + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"><span class="ck">' + (booked ? '✓' : '') + '</span><span class="nm">' +
-          esc(name) + '</span>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '<span class="sub"></span>') + (booked && s.bookedBy ? '<span class="by">' + esc(shortName(s.bookedBy)) + '</span>' : vb ? '<span class="vd">' + (vb.cal ? 'תפוסה ביומן' : 'מבוטל') + '</span>' : '') + '</button>' +
+          esc(name) + '</span>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '<span class="sub"></span>') + (s.meet ? '<span class="by">יומן</span>' : booked && s.bookedBy ? '<span class="by">' + esc(shortName(s.bookedBy)) + '</span>' : vb ? '<span class="vd">' + (vb.cal ? 'תפוסה ביומן' : 'מבוטל') + '</span>' : '') + '</button>' +
           (s.consultantId === me && !booked && !past ? '<button class="x" data-act="remove" data-id="' + esc(id) + '" title="הסרת הסלוט" aria-label="הסרת הסלוט">×</button>' : '') + '</div>';
       }
       if (me && !past && !hasMine && !blk) inner += '<button class="add" data-act="add" data-date="' + ds + '" data-time="' + tm + '">+ פתיחת סלוט</button>';
@@ -873,7 +964,7 @@ function stackBar(p) {
 }
 
 function renderDashboard(weeks) {
-  const all = [...S.slots.values()].filter(inMonth), c = count(all), solo = isConsultant();
+  const all = allSlots().filter(inMonth), c = count(all), solo = isConsultant();
   const mt = targetSum(all), hasT = mt.tg > 0;
   const nums = (k, g) => (hasT ? '<td class="n">' + (g.tg || '–') + '</td>' : '') + '<td class="n">' + k.t + '</td>' + (hasT ? '<td class="n">' + (g.tg ? (g.miss ? '<span class="tgmiss">' + g.miss + '</span>' : '<span class="tgok">✓</span>') : '–') + '</td>' : '') + '<td class="n">' + k.b + '</td><td class="n">' + k.fut + '</td><td class="n">' + k.gone + '</td><td class="n pct">' + k.p + '%</td>';
   const head = (first, extra) => '<thead><tr><th>' + first + '</th>' + (extra || '') + (hasT ? '<th class="n">יעד</th>' : '') + '<th class="n">נפתחו</th>' + (hasT ? '<th class="n">חסרים ליעד</th>' : '') + '<th class="n">נתפסו</th><th class="n">פנויים קדימה</th><th class="n">לא נוצלו</th><th class="n">תפוסה</th>';
@@ -886,9 +977,10 @@ function renderDashboard(weeks) {
       (solo ? '' : '<td class="mixcell">' + mixBar(list) + '</td>') + nums(count(list), targetSum(list, w)) + '</tr>'; }).join('');
 
   const bk = new Map();
-  for (const s of meetings(all)) { const k = s.bookedBy || 'לא ידוע'; bk.set(k, (bk.get(k) || 0) + 1); }
+  const marked = meetings(all.filter(s => !s.meet));
+  for (const s of marked) { const k = s.bookedBy || 'לא ידוע'; bk.set(k, (bk.get(k) || 0) + 1); }
   const bmax = Math.max(1, ...bk.values());
-  const brow = [...bk].sort((a, b) => b[1] - a[1]).map(([n, v]) => '<tr><td><span class="pname">' + av(n, 'gold') + esc(n) + '</span></td><td class="n">' + v + '</td><td class="n pct">' + pct(v, c.b) + '%</td><td class="barcell"><span class="gbar"><i style="width:' + (v / bmax * 100) + '%"></i></span></td></tr>').join('');
+  const brow = [...bk].sort((a, b) => b[1] - a[1]).map(([n, v]) => '<tr><td><span class="pname">' + av(n, 'gold') + esc(n) + '</span></td><td class="n">' + v + '</td><td class="n pct">' + pct(v, marked.length) + '%</td><td class="barcell"><span class="gbar"><i style="width:' + (v / bmax * 100) + '%"></i></span></td></tr>').join('');
 
   document.getElementById('monthView').innerHTML = '<div class="dash' + (solo ? ' solo-dash' : '') + '">' +
     '<section class="summary" aria-label="סיכום החודש">' + ringHTML(c, true, focusLine(all), mt) + '</section>' +
@@ -899,6 +991,72 @@ function renderDashboard(weeks) {
     (solo ? '' : '<div class="panel"><div class="ph"><h2>מי שריין</h2><span class="hint">סלוטים שסומנו כנתפסו החודש</span></div>' +
       (brow ? '<div class="tblwrap"><table class="tbl"><thead><tr><th>שם</th><th class="n">שריונים</th><th class="n">מהשריונים</th><th></th></tr></thead><tbody>' + brow + '</tbody></table></div>' : '<p class="empty">עוד לא נתפסו סלוטים החודש.</p>') + '</div>') +
     '</div></div>';
+}
+
+/* ---------- סיכום חודשי (איציק, 17.12.2026) ----------
+   פגישות: מהיומן, מול יעד של 10 בשבוע לכל הצוות. סלוטים: לפי כלל הספירה של הלוח, מול היעד של כל יועצת.
+   "חסרים קדימה" = מה שחסר ליעד הסלוטים בשבועות שעוד לא התחילו, לכל יועצת בנפרד */
+function weekEnded(w) { return w.dates.every(d => isPast(ymd(d))); }
+function weekAhead(w) { return ymd(w.dates[0]) > todayYmd(); }
+function missM(n) { return n === 1 ? 'חסרה 1' : 'חסרות ' + n; }
+function missS(n) { return n === 1 ? 'חסר 1' : 'חסרים ' + n; }
+function pAttr(kind, i, id) { return ' data-act="plist" data-kind="' + kind + '" data-w="' + (i ?? '') + '" data-id="' + esc(id || '') + '"'; }
+function missOf(id, w) { const p = perConsultant(weekSlotList(w)).get(id); return Math.max(0, targetOf(id, w) - (p ? p.t : 0)); }
+
+function renderPlan(weeks) {
+  const el = document.getElementById('planView'), solo = isConsultant(), t = todayYmd();
+  const wk = weeks.map(w => { const list = weekSlotList(w); return { w, per: perConsultant(list), c: count(list), tg: targetSum(list, w), m: meetCount(w), mt: meetTarget(w), end: weekEnded(w), ahead: weekAhead(w) }; });
+  const sum = f => wk.reduce((n, x) => n + f(x), 0);
+  const mTot = S.meets ? sum(x => x.m) : null, mTg = sum(x => x.mt), free = sum(x => x.c.fut), ahead = sum(x => x.ahead ? x.tg.miss : 0), p = Math.min(100, pct(mTot || 0, mTg));
+  const n = (v, kind) => '<button class="numbtn"' + pAttr(kind) + '>' + v + '</button>';
+
+  const hero = '<div class="ringcard row"><div class="ring" style="--p:' + p + '"><div><b class="num">' + pct(mTot || 0, mTg) + '<small>%</small></b><span>מהיעד</span></div></div><dl class="stats">' +
+    stat('פגישות החודש', n((mTot ?? '–') + '<small> / ' + mTg + '</small>', 'meets'), 'g') + stat(solo ? 'סלוטים פנויים שלי' : 'סלוטים פנויים', n(free, 'free')) + stat('סלוטים חסרים קדימה', n(ahead, 'miss')) + '</dl></div>';
+
+  const cards = wk.map((x, i) => {
+    const cur = ymd(x.w.start) <= t && t <= ymd(addDays(x.w.start, 6)), mMiss = x.m === null ? 0 : Math.max(0, x.mt - x.m);
+    return '<article class="wcard' + (cur ? ' cur' : '') + (x.end ? ' past' : '') + '"><button class="wh" data-act="tab" data-tab="' + i + '" title="פתיחת השבוע בלוח"><b>שבוע ' + (i + 1) + (cur ? ' · השבוע' : '') + '</b><span>' + rangeLbl(x.w) + '</span></button><div class="wb">' +
+      '<button class="kbox ' + (mMiss ? 'low' : 'ok') + '"' + pAttr('meets', i) + '><span class="kl">פגישות</span><span class="kv">' + (x.m ?? '–') + '<small>/' + x.mt + '</small></span>' + (mMiss && !x.end ? '<span class="km">' + missM(mMiss) + '</span>' : '') + '</button>' +
+      '<button class="kbox free"' + pAttr('free', i) + '><span class="kl">' + (solo ? 'פנויים שלי' : 'סלוטים פנויים') + '</span><span class="kv">' + x.c.fut + '</span></button>' +
+      '<button class="kbox slots"' + pAttr('miss', i) + '><span class="kl">סלוטים שנפתחו</span><span class="kv">' + x.c.t + (x.tg.tg ? '<small>/' + x.tg.tg + '</small>' : '') + '</span>' + (x.tg.miss && !x.end ? '<span class="km">' + missS(x.tg.miss) + '</span>' : '') + '</button></div></article>';
+  }).join('');
+
+  const ids = new Set(S.cfg.consultants.map(c => c.id)); wk.forEach(x => x.per.forEach((_, id) => ids.add(id)));
+  const rows = [...ids].map(id => ({ id, name: consName(id, wk.map(x => x.per.get(id)?.name).find(Boolean)), ahead: sum(x => x.ahead ? Math.max(0, targetOf(id, x.w) - (x.per.get(id)?.t || 0)) : 0), m: meetList(null, id).length })).sort((a, b) => b.ahead - a.ahead);
+  const mcell = (v, i, id, cls, sub) => '<td><button class="mcell' + cls + '"' + pAttr('cell', i, id) + '><b>' + v + '</b><i>' + sub + '</i></button></td>';
+  const mLbl = k => k === 1 ? 'פגישה אחת' : k ? k + ' פגישות' : 'אין פגישות';
+  const body = rows.map(r => '<tr style="--cc:' + consColor(r.id) + '"><td><span class="pname">' + av(r.name) + esc(r.name) + '</span></td>' + wk.map((x, i) => {
+    const q = x.per.get(r.id), v = q ? q.t : 0, tg = targetOf(r.id, x.w);
+    return mcell(v + (tg ? '<small>/' + tg + '</small>' : ''), i, r.id, tg && !x.end ? (v < tg ? ' need' : ' good') : '', mLbl(meetList(x.w, r.id).length));
+  }).join('') + '<td class="tot"><button class="numbtn"' + pAttr('meets', null, r.id) + '>' + r.m + '</button></td><td><button class="numbtn' + (r.ahead ? ' more' : '') + '"' + pAttr('miss', null, r.id) + '>' + (r.ahead || '✓') + '</button></td></tr>').join('');
+  // פגישות של מי שלא מופיע בלוח (איציק): בלי סלוטים ובלי יעד, כדי שהסכום יתאים
+  const extra = [...new Set((S.meets?.list || []).filter(m => !m.consultantId || !ids.has(m.consultantId)).map(m => m.consultantId || m.consultantName))].map(id => { const l = meetList(null, id), name = l[0].consultantName || 'בלי יועץ';
+    return '<tr><td><span class="pname">' + av(name, 'gold') + esc(name) + '</span></td>' + wk.map((x, i) => { const k = id ? meetList(x.w, id).length : 0; return k ? mcell('–', i, id, '', mLbl(k)) : '<td>–</td>'; }).join('') + '<td class="tot"><button class="numbtn"' + pAttr('meets', null, id) + '>' + l.length + '</button></td><td>–</td></tr>'; }).join('');
+  const foot = solo ? '' : '<tfoot><tr><td>סה״כ</td>' + wk.map((x, i) => mcell(x.c.t + (x.tg.tg ? '<small>/' + x.tg.tg + '</small>' : ''), i, '', '', mLbl(x.m || 0))).join('') + '<td class="tot">' + n(mTot ?? '–', 'meets') + '</td><td class="tot">' + n(ahead, 'miss') + '</td></tr></tfoot>';
+
+  const html = hero + '<div class="wcards">' + cards + '</div><div class="panel"><div class="ph"><h2>' + (solo ? 'הסלוטים שלי מול היעד' : 'סלוטים מול היעד, לפי יועצת') + '</h2></div><div class="tblwrap"><table class="mx"><thead><tr><th>יועצת</th>' +
+    wk.map((x, i) => '<th>שבוע ' + (i + 1) + '<small>' + rangeLbl(x.w) + '</small></th>').join('') + '<th>פגישות<small>החודש</small></th><th>חסרים<small>קדימה</small></th></tr></thead><tbody>' + body + extra + '</tbody>' + foot + '</table></div></div>';
+  // הלוח מתרענן כל 15 שניות: מציירים מחדש רק כשמשהו השתנה, כדי שהגלילה בנייד לא תקפוץ
+  if (el._html !== html) { el._html = html; el.innerHTML = html; }
+}
+
+const MEET_ST = { held: 'התקיימה', noshow: 'לא הגיע/ה', ok: 'אישר/ה הגעה' };
+/* השמות שמאחורי המספרים: פגישות, סלוטים פנויים, וכמה חסר לכל יועצת. w = שבוע, או null לכל החודש */
+function planDialog(kind, w, cid) {
+  const day = ds => { const d = parseYmd(ds); return 'יום ' + DAY_NAMES[d.getDay()] + ' ' + ddmm(d); };
+  const row = (id, when, main, sub, side) => '<div class="nrow" style="--cc:' + consColor(id) + '"><span class="w">' + when + '</span><span><b>' + main + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="r">' + (side || '') + '</span></div>';
+  const sec = (title, rows, none) => '<p class="sec">' + title + ' · ' + rows.length + '</p>' + (rows.length ? '<div class="nlist">' + rows.join('') + '</div>' : '<p class="note">' + none + '</p>');
+  const list = (w ? weekSlotList(w) : allSlots().filter(inMonth)).filter(s => !cid || s.consultantId === cid);
+  const meets = () => { const l = meetList(w, cid); return sec(isConsultant() ? 'הפגישות שלי' : 'פגישות', l.map(m => row(m.consultantId, day(m.date) + '<br>' + m.time, esc(m.person || 'בלי שם'), esc(m.consultantName), MEET_ST[m.st] || (isPast(m.date, m.time) ? 'לא סומן' : 'טרם אושרה'))), 'אין פגישות.'); };
+  const free = () => { const booked = list.filter(s => s.status === 'booked');
+    const r = runs(list.filter(s => s.status !== 'booked' && !voidBy(s, booked) && !isPast(s.date, s.time))).sort((a, b) => (a[0].date + a[0].time).localeCompare(b[0].date + b[0].time));
+    return sec('סלוטים פנויים', r.flatMap(x => { const k = unitsOf(x.length), st = S.cfg.step || 30, one = row(x[0].consultantId, day(x[0].date), esc(consName(x[0].consultantId, x[0].consultantName)), esc(x[0].location || ''), x.length > 1 ? 'התחלה ' + x[0].time + '–' + x[x.length - 1].time : 'התחלה ' + x[0].time); return k > 1 ? [one, ...Array(k - 1).fill('')] : [one]; }), 'אין סלוטים פנויים.'); };
+  const miss = () => { const ws = w ? [w] : monthWeeks().filter(weekAhead), out = [];
+    for (const x of ws) for (const c of S.cfg.consultants) { if (cid && c.id !== cid) continue; const k = missOf(c.id, x), tg = targetOf(c.id, x); if (w ? tg : k) out.push([k, row(c.id, rangeLbl(x), esc(c.name), 'נפתחו ' + (tg && perConsultant(weekSlotList(x)).get(c.id).t) + ' מתוך ' + tg, k ? missS(k) : '✓')]); }
+    return '<p class="sec">' + (w ? 'סלוטים מול היעד' : 'סלוטים חסרים קדימה') + '</p>' + (out.length ? '<div class="nlist">' + (w ? out.sort((a, b) => b[0] - a[0]) : out).map(x => x[1]).join('') + '</div>' : '<p class="note">' + (w ? 'אין יעד לשבוע הזה.' : 'לא חסרים סלוטים.') + '</p>'); };
+  const who = cid ? (cons(cid)?.name || meetList(null, cid)[0]?.consultantName || 'יועצת') + ' · ' : '';
+  openDlg('<h3>' + esc(who) + (w ? rangeLbl(w) : MONTHS[S.month.getMonth()]) + '</h3>' + (kind === 'meets' ? meets() : kind === 'free' ? free() : kind === 'miss' ? miss() : meets() + free()) +
+    '<div class="acts"><button class="btn primary" type="submit" value="cancel">סגירה</button></div>', null, false, true);
 }
 
 /* ---------- חלונות ---------- */
@@ -1136,8 +1294,9 @@ document.getElementById('app').addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act;
   try {
-    if (act === 'tab') { S.tab = b.dataset.tab === 'sum' ? 'sum' : +b.dataset.tab; return render(); }
+    if (act === 'tab') { S.tab = ['sum', 'plan'].includes(b.dataset.tab) ? b.dataset.tab : +b.dataset.tab; return render(); }
     if (act === 'day') { S.day = +b.dataset.day; return render(); }
+    if (act === 'plist') return planDialog(b.dataset.kind, b.dataset.w === '' ? null : monthWeeks()[+b.dataset.w], b.dataset.id || '');
     if (act === 'fcons') { const id = b.dataset.id; S.filter.cons.has(id) ? S.filter.cons.delete(id) : S.filter.cons.add(id); return render(); }
     if (act === 'fopen') { S.filter.openOnly = !S.filter.openOnly; return render(); }
     if (act === 'fclear') { S.filter.cons.clear(); return render(); }
@@ -1146,6 +1305,7 @@ document.getElementById('app').addEventListener('click', async e => {
     if (act === 'settings') return await settingsDialog();
     if (act === 'blocks') return await blocksDialog();
     if (act === 'slot') {
+      const m = S.virt.find(x => x.id === b.dataset.id); if (m) return toast(m.client.name + ' · ' + consName(m.consultantId, m.consultantName) + ' · ' + m.time + ' · פגישה מהיומן');
       const s = S.slots.get(b.dataset.id); if (!s) return;
       const vb = voidBy(s); if (vb) return toast(voidMsg(vb));
       if (s.status === 'booked' || isConsultant()) return slotDialog(b.dataset.id);
@@ -1174,7 +1334,7 @@ document.getElementById('app').addEventListener('change', e => {
   if (e.target.id === 'newLoc') S.newLoc = e.target.value;
   if (e.target.id === 'fLoc') { S.filter.loc = e.target.value; render(); }
 });
-function goMonth(d) { S.month = firstOfMonth(d); S.tab = null; S.slots = new Map(); render(); refresh(); }
+function goMonth(d) { S.month = firstOfMonth(d); if (S.tab !== 'plan') S.tab = null; S.slots = new Map(); S.meets = null; render(); refresh(); }
 document.getElementById('prevMonth').onclick = () => goMonth(new Date(S.month.getFullYear(), S.month.getMonth() - 1, 1));
 document.getElementById('nextMonth').onclick = () => goMonth(new Date(S.month.getFullYear(), S.month.getMonth() + 1, 1));
 document.getElementById('thisMonth').onclick = () => { S.day = new Date().getDay(); goMonth(new Date()); };
